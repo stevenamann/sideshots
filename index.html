@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SideShots</title>
+<meta name="description" content="Screenshot a post about a game spot. SideShots reads it and turns every spot into a side quest you can check off.">
+<meta name="theme-color" content="#0e3b3c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SideShots">
+<link rel="icon" href="/icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link id="fontLink" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+
+<!-- ============ sign in / sign up ============ -->
+<div id="auth" hidden>
+  <header>
+    <div class="art" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="top"><span class="sp"></span><button type="button" class="pill themeBtn"><i></i><span class="themeName">Theme</span></button></div>
+      <h1 class="logo">Side<em>Shots</em></h1>
+      <p class="tag">Screenshot a post about a secret spot. We read it and put every spot on your board.</p>
+    </div>
+  </header>
+  <main><div class="wrap">
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tabUp" aria-selected="true">Sign up</button>
+        <button type="button" role="tab" id="tabIn" aria-selected="false">Sign in</button>
+      </div>
+      <form id="authForm" novalidate>
+        <div id="nameRow"><label for="aName">Gamer tag <span class="muted">(optional)</span></label><input id="aName" maxlength="40" autocomplete="nickname"></div>
+        <label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="email" inputmode="email" required>
+        <div id="passRow"><label for="aPass">Password</label><input id="aPass" type="password" autocomplete="new-password" minlength="8" required></div>
+        <button class="go" type="submit" id="authGo">Create my board</button>
+        <div style="text-align:center;margin-top:6px"><button type="button" class="linkBtn" id="forgotBtn" hidden>Forgot password?</button></div>
+        <div id="authMsg" class="formMsg" hidden></div>
+      </form>
+    </div>
+    <ul class="perks">
+      <li>Your board follows you to every device.</li>
+      <li>Share your list with friends in one tap.</li>
+      <li>Install it on your phone, no app store needed.</li>
+    </ul>
+  </div></main>
+</div>
+
+<!-- ============ board ============ -->
+<div id="app" hidden>
+<header>
+  <div class="art" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="top">
+      <button type="button" class="pill" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Share</span></button>
+      <span class="sp"></span>
+      <button type="button" class="pill themeBtn"><i></i><span class="themeName">Theme</span></button>
+      <button type="button" class="pill iconOnly" id="acctBtn" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+    </div>
+    <h1 class="logo">Side<em>Shots</em></h1>
+    <p class="tag" id="tagLine" data-l="tag"></p>
+    <div class="stats"><div><b id="stTodo">0</b><span data-l="open"></span></div><div><b id="stDone">0</b><span data-l="done"></span></div><div class="lg"><b id="stLeg">0</b><span>legendary</span></div></div>
+  </div>
+</header>
+
+<div class="dock" id="dock"><div class="in">
+  <label class="drop" id="dropBtn" for="inShots"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="dropText">Drop a Shot</span><input id="inShots" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label>
+  <button type="button" class="alt" id="btnManual" data-l="manual"></button>
+</div></div>
+
+<main><div class="wrap">
+  <div id="sharedBanner" class="banner" hidden><div><b id="sharedTitle"></b><div class="small muted" id="sharedSub"></div></div><button type="button" class="go" id="sharedCta"></button></div>
+  <div id="casing" class="casing" hidden><img id="casingImg" alt=""><div><b id="casingTitle"></b><span id="casingSub"></span></div></div>
+  <div class="bar"><h2 id="boardTitle" data-l="board"></h2><div class="tools"><div class="chips" id="chips"></div><input id="search" type="search" data-lp="search" aria-label="Search"></div></div>
+  <div id="gallery"></div>
+  <p class="small muted" id="storeNote">Loading your board…</p>
+</div></main>
+</div>
+
+<!-- ============ editor ============ -->
+<div class="sheet" id="editor" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <h2 id="edTitle"></h2>
+  <div id="edAi" class="aiNote" hidden></div>
+  <div id="edDupe" class="warn" hidden></div>
+  <label for="fTitle" data-l="name"></label><input id="fTitle" maxlength="80">
+  <label for="fArea" data-l="where"></label><input id="fArea" maxlength="80">
+  <div class="row2">
+    <div><label for="fCode" data-l="code"></label><input id="fCode" maxlength="20" inputmode="numeric" placeholder="None"></div>
+    <div><label for="fGame">Game</label><input id="fGame" maxlength="40"></div>
+  </div>
+  <label data-l="loot"></label>
+  <div id="lootRows"></div>
+  <button type="button" id="btnAddLoot">Add item</button>
+  <label for="fSteps"><span data-l="plan"></span> (one step per line)</label><textarea id="fSteps"></textarea>
+  <label for="fNotes">Notes</label><textarea id="fNotes"></textarea>
+  <div class="actions"><button type="button" id="btnCancel">Cancel</button><button class="go" type="button" id="btnSave" data-l="save"></button></div>
+</div></div>
+
+<!-- ============ themes ============ -->
+<div class="sheet" id="themeSheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="thTitle">
+  <h2 id="thTitle">Pick your world</h2>
+  <p class="muted small" style="margin:4px 0 0">Changes the colors, fonts and wording. Your quests stay the same.</p>
+  <div class="themes" id="themeList"></div>
+  <div class="actions"><button type="button" data-close="themeSheet">Done</button></div>
+</div></div>
+
+<!-- ============ share ============ -->
+<div class="sheet" id="shareSheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <h2 id="shTitle">Share your board</h2>
+  <p class="muted small" style="margin:4px 0 0">Friends get a read-only view of your list and screenshots. They don't need an account to look. If they have one, they can copy spots to their own board.</p>
+  <div id="shareOff" class="shareBox">
+    <p style="margin:0">Your board is private right now.</p>
+    <div class="btnRow"><button type="button" class="go" id="shareStart">Make a share link</button></div>
+  </div>
+  <div id="shareOn" class="shareBox" hidden>
+    <p style="margin:0"><b>Sharing is on.</b> Anyone with this link can see your board.</p>
+    <div class="shareUrl"><input id="shareUrl" readonly aria-label="Share link"></div>
+    <div class="btnRow"><button type="button" class="go" id="shareSend">Send to friends</button><button type="button" id="shareCopy">Copy link</button></div>
+    <div class="btnRow"><button type="button" id="shareNew">New link</button><button type="button" class="danger" id="shareStop">Stop sharing</button></div>
+    <p class="small muted" style="margin:10px 0 0">New link turns off the old one. Stop sharing turns off the link and hides your screenshots again.</p>
+  </div>
+  <div class="actions"><button type="button" data-close="shareSheet">Done</button></div>
+</div></div>
+
+<!-- ============ account ============ -->
+<div class="sheet" id="acctSheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="acTitle">
+  <h2 id="acTitle">Your account</h2>
+  <p class="muted small" style="margin:4px 0 0" id="acEmail"></p>
+  <label for="acName">Gamer tag</label>
+  <div class="shareUrl"><input id="acName" maxlength="40"><button type="button" id="acNameSave">Save</button></div>
+  <p class="small muted" style="margin:6px 0 0">Friends see this name on your shared board.</p>
+
+  <div class="sect" id="installSect">
+    <h3>Put it on your phone</h3>
+    <p class="small muted" id="installHow"></p>
+    <div class="btnRow"><button type="button" class="go" id="installBtn" hidden>Install SideShots</button></div>
+  </div>
+
+  <div class="sect">
+    <h3>Bring your old board</h3>
+    <p class="small muted">Used the SideShots preview in Claude? Pick the export file and your jobs and screenshots move here. Spots you already have are skipped.</p>
+    <div class="btnRow"><label class="fileBtn" for="inImport">Import a board file<input id="inImport" type="file" accept="application/json,.json"></label></div>
+    <div id="importProg" hidden><div class="prog big"><i id="importBar" style="width:0"></i></div><p class="small muted" id="importText" style="margin:6px 0 0"></p></div>
+  </div>
+
+  <div class="sect">
+    <h3>Back it up</h3>
+    <p class="small muted">Download your whole board, screenshots included, as one file.</p>
+    <div class="btnRow"><button type="button" id="exportBtn">Download my board</button></div>
+  </div>
+
+  <div class="sect">
+    <div class="btnRow"><button type="button" id="signOutBtn">Sign out</button></div>
+  </div>
+  <div class="actions"><button type="button" data-close="acctSheet">Done</button></div>
+</div></div>
+
+<div id="toast" hidden><span id="toastText"></span><button type="button" id="toastBtn">Undo</button></div>
+<div id="lb" hidden><div class="top"><button type="button" id="lbClose">Close</button></div><img id="lbImg" alt="Screenshot"></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
