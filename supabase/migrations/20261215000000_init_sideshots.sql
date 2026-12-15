@@ -132,3 +132,8 @@ create policy "shots owner insert" on storage.objects for insert to authenticate
   with check (bucket_id = 'shots' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "shots owner delete" on storage.objects for delete to authenticated
   using (bucket_id = 'shots' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Supabase grants new functions to anon/authenticated by default; keep only the intended ones.
+revoke execute on function public.bump_ai_usage_v2(int,int) from anon;
+revoke execute on function public.handle_new_user() from anon, authenticated;
+revoke execute on function public.touch_updated_at() from anon, authenticated;
