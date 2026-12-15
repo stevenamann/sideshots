@@ -11,9 +11,9 @@ const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const isLeg = q => (q.loot || []).some(l => l.legendary);
 const imgsOf = q => Array.isArray(q.imgs) ? q.imgs : [];
-const TKEY = 'sideshots.theme';
+const GKEY = 'sideshots.game';
 
-const S = { user: null, profile: null, quests: [], filter: 'all', q: '', draft: null, editId: null, lastDel: null, ro: false, shared: null, share: null };
+const S = { user: null, profile: null, games: [], game: null, counts: {}, sharedQuests: [], sharedGames: [], quests: [], filter: 'all', q: '', draft: null, editId: null, lastDel: null, ro: false, shared: null, share: null };
 let TH = T[0], L = TH.L;
 
 function platform(u) {
@@ -23,7 +23,7 @@ function platform(u) {
 }
 
 /* ---------- views ---------- */
-function show(view) { $('auth').hidden = view !== 'auth'; $('app').hidden = view !== 'app'; window.scrollTo(0, 0) }
+function show(view) { $('auth').hidden = view !== 'auth'; $('games').hidden = view !== 'games'; $('app').hidden = view !== 'app'; window.scrollTo(0, 0) }
 
 /* ---------- theme ---------- */
 function applyTheme(t) {
@@ -37,13 +37,15 @@ function applyTheme(t) {
   $$('[data-l]').forEach(el => { el.textContent = L[el.dataset.l] ?? '' });
   $$('[data-lp]').forEach(el => { el.placeholder = L[el.dataset.lp] ?? '' });
   const meta = document.querySelector('meta[name=theme-color]'); if (meta && /^#/.test(t.c.head)) meta.content = t.c.head;
-  document.title = 'SideShots · ' + t.name;
+  $('gameLabel').textContent = S.game ? S.game.name : '';
+  document.title = S.game ? S.game.name + ' · SideShots' : 'SideShots';
   if (S.ro) setSharedHeader();
   render();
 }
 async function saveTheme(id) {
-  try { localStorage.setItem(TKEY, id) } catch { }
-  if (S.user && !S.ro) { const { error } = await sb.from('profiles').update({ theme: id }).eq('id', S.user.id); if (!error && S.profile) S.profile.theme = id }
+  if (!S.user || S.ro || !S.game) return;
+  S.game.theme = id;
+  const { error } = await sb.from('games').update({ theme: id }).eq('id', S.game.id); if (error) toast('Couldn\'t save the theme.');
 }
 
 /* ---------- screenshots (private storage, signed links) ---------- */
@@ -74,15 +76,15 @@ async function uploadBlobs(blobs) {
 }
 
 /* ---------- data ---------- */
-const fromRow = r => ({ id: r.id, title: r.title, game: r.game, area: r.area, code: r.code, notes: r.notes, url: r.url, steps: r.steps || [], loot: r.loot || [],
+const fromRow = r => ({ id: r.id, gameId: r.game_id, title: r.title, game: r.game, area: r.area, code: r.code, notes: r.notes, url: r.url, steps: r.steps || [], loot: r.loot || [],
   imgs: r.imgs || [], post: r.post, postTitle: r.post_title || '', done: !!r.done, doneAt: r.done_at ? Date.parse(r.done_at) : null, created: Date.parse(r.created_at) });
-const toRow = q => ({ id: q.id, user_id: S.user.id, title: q.title || 'Unnamed spot', game: q.game || '', area: q.area || '', code: q.code || '', notes: q.notes || '', url: q.url || '',
+const toRow = q => ({ id: q.id, user_id: S.user.id, game_id: q.gameId || S.game?.id || null, title: q.title || 'Unnamed spot', game: q.game || '', area: q.area || '', code: q.code || '', notes: q.notes || '', url: q.url || '',
   steps: q.steps || [], loot: q.loot || [], imgs: q.imgs || [], post: q.post || null, post_title: q.postTitle || '', done: !!q.done,
   done_at: q.doneAt ? new Date(q.doneAt).toISOString() : null, created_at: new Date(q.created || Date.now()).toISOString() });
 
 async function loadBoard() {
   const note = $('storeNote'); note.textContent = 'Loading your board…';
-  const { data, error } = await sb.from('quests').select('*').order('created_at', { ascending: false }).limit(2000);
+  const { data, error } = await sb.from('quests').select('*').eq('game_id', S.game.id).order('created_at', { ascending: false }).limit(2000);
   if (error) { note.textContent = 'Couldn\'t load your board. Pull to refresh or check your connection.'; return }
   S.quests = data.map(fromRow);
   note.textContent = 'Saved to your account. Only you can see it unless you share it.';
@@ -169,23 +171,23 @@ async function readShots(files) {
   try { resized = await Promise.all(files.map(f => resizeImage(f))) } catch { casing(false); toast('Couldn\'t open that image.'); return }
   const [imgs, ai] = await Promise.all([
     uploadBlobs(resized.map(r => r.blob)),
-    sb.functions.invoke('read-shot', { body: { game: TH.game || '', images: resized.map(r => ({ media_type: 'image/jpeg', data: r.b64 })) } }),
+    sb.functions.invoke('read-shot', { body: { game: S.game?.name || TH.game || '', images: resized.map(r => ({ media_type: 'image/jpeg', data: r.b64 })) } }),
   ]);
   casing(false);
   if (ai.error) {
     const code = await aiError(ai.error);
-    openEditor({ game: TH.game, imgs });
+    openEditor({ game: S.game?.name, imgs });
     aiNote({ daily_limit: 'You\'ve used today\'s free shots. Add this one yourself, or drop it again tomorrow.', rate_limited: 'The AI is busy. Add this one yourself or drop the shot again in a minute.',
       ai_not_configured: 'The AI isn\'t switched on yet, so add this one yourself.' }[code] || 'Couldn\'t read that shot. Add it yourself.');
     return;
   }
   const d = ai.data && typeof ai.data === 'object' ? ai.data : {};
   const raw = (Array.isArray(d.quests) ? d.quests : []).filter(r => r && typeof r === 'object' && (r.title || r.area || r.code)).slice(0, 30);
-  if (!raw.length) { openEditor({ game: TH.game, imgs }); aiNote('Couldn\'t find a spot in that shot. Add it yourself, or try a shot that shows the caption.'); return }
+  if (!raw.length) { openEditor({ game: S.game?.name, imgs }); aiNote('Couldn\'t find a spot in that shot. Add it yourself, or try a shot that shows the caption.'); return }
   const post = newId(), postTitle = String(d.postTitle || '').slice(0, 60), url = safeUrl(d.link), now = Date.now();
   let skipped = 0; const fresh = [];
   raw.forEach((r, i) => {
-    const q = { id: newId(), title: String(r.title || r.area || 'Unnamed spot').slice(0, 80), game: String(r.game || TH.game || '').slice(0, 40), area: String(r.area || '').slice(0, 80),
+    const q = { id: newId(), title: String(r.title || r.area || 'Unnamed spot').slice(0, 80), game: S.game.name, area: String(r.area || '').slice(0, 80),
       code: String(r.code || '').replace(/\s/g, '').slice(0, 20), steps: (Array.isArray(r.steps) ? r.steps : []).map(String).filter(Boolean),
       loot: (Array.isArray(r.loot) ? r.loot : []).filter(l => l && l.name).map(l => ({ name: String(l.name).slice(0, 60), legendary: !!l.legendary })),
       notes: String(r.summary || ''), url, imgs, post, postTitle, done: false, created: now - i };
@@ -211,7 +213,7 @@ function aiNote(h) { const a = $('edAi'); if (!h) { a.hidden = true; return } a.
 function openEditor(d, editId) {
   S.editId = editId || null; S.draft = { imgs: imgsOf(d), post: d.post || null, postTitle: d.postTitle || '', url: d.url || '' };
   $('edTitle').textContent = editId ? L.editT : L.newT;
-  $('fTitle').value = d.title || ''; $('fGame').value = d.game ?? TH.game; $('fArea').value = d.area || ''; $('fCode').value = d.code || '';
+  $('fTitle').value = d.title || ''; $('fGame').value = d.game || S.game?.name || ''; $('fArea').value = d.area || ''; $('fCode').value = d.code || '';
   $('fSteps').value = (d.steps || []).join('\n'); $('fNotes').value = d.notes || '';
   $('lootRows').innerHTML = ''; (d.loot && d.loot.length ? d.loot : [{ name: '', legendary: false }]).forEach(addLoot);
   aiNote(''); dupeCheck(); openSheet('editor'); setTimeout(() => $('fTitle').focus(), 50);
@@ -240,19 +242,110 @@ $('btnAddLoot').onclick = () => addLoot();
 $('btnCancel').onclick = closeEditor;
 ['fCode', 'fTitle'].forEach(i => $(i).addEventListener('input', dupeCheck));
 $('btnSave').onclick = () => { const q = collect(), isNew = !S.editId; saveQuest(q); closeEditor(); toast(isNew ? L.savedNew : L.savedEdit); if (isNew) requestAnimationFrame(() => { const el = document.getElementById('q-' + q.id); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }) }) };
-$('btnManual').onclick = () => openEditor({ game: TH.game });
+$('btnManual').onclick = () => openEditor({ game: S.game?.name });
 
-/* ---------- theme sheet ---------- */
+/* ---------- theme tiles (settings + new game) ---------- */
 let fontsAll = false;
-function renderThemes() {
-  if (!fontsAll) { fontsAll = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = fontUrl(T.map(t => t.gf)); document.head.appendChild(l) }
-  $('themeList').innerHTML = T.map(t => {
+function loadAllFonts() { if (!fontsAll) { fontsAll = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = fontUrl(T.map(t => t.gf)); document.head.appendChild(l) } }
+function renderThemes(el, current) {
+  loadAllFonts();
+  el.innerHTML = T.map(t => {
     const bg = t.light ? '#17191c' : t.c.head, ink = t.c.headInk;
-    return '<button type="button" class="th" data-th="' + t.id + '" aria-pressed="' + (t.id === TH.id) + '"><span class="sw" style="background:' + bg + ';color:' + ink + '"><b style="font-family:' + esc(t.fd) + ';text-transform:' + (t.tt || 'none') + ';font-size:' + Math.round(24 * t.ts) + 'px">' + esc(t.name) + '</b><i style="background:' + t.c.acc + '"></i></span><span class="nm">' + esc(t.for) + ' · ' + esc(t.L.many) + '</span></button>';
+    return '<button type="button" class="th" data-th="' + t.id + '" aria-pressed="' + (t.id === current) + '"><span class="sw" style="background:' + bg + ';color:' + ink + '"><b style="font-family:' + esc(t.fd) + ';text-transform:' + (t.tt || 'none') + ';font-size:' + Math.round(24 * t.ts) + 'px">' + esc(t.name) + '</b><i style="background:' + t.c.acc + '"></i></span><span class="nm">' + esc(t.for) + ' · ' + esc(t.L.many) + '</span></button>';
   }).join('');
 }
-$$('.themeBtn').forEach(b => b.onclick = () => { renderThemes(); openSheet('themeSheet') });
-$('themeList').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) { const t = byId(b.dataset.th); applyTheme(t); saveTheme(t.id); renderThemes() } });
+$('themeList').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b && S.game) { const t = byId(b.dataset.th); applyTheme(t); saveTheme(t.id); renderThemes($('themeList'), t.id) } });
+
+/* ---------- games ---------- */
+const CATALOG = T.filter(t => t.id !== 'classic').map(t => ({ name: t.game, theme: t.id }));
+function themeFor(name) {
+  const n = String(name || '').toLowerCase();
+  const rules = [[/gta|grand theft/, 'vice'], [/red dead/, 'frontier'], [/skyrim|elder scrolls|oblivion/, 'scrolls'], [/cyberpunk/, 'cyber'], [/zelda|hyrule/, 'hyrule'], [/fortnite/, 'royale'], [/minecraft/, 'blocky'], [/spider/, 'web']];
+  return (rules.find(([re]) => re.test(n)) || [0, 'classic'])[1];
+}
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+async function loadGames() {
+  const [{ data: games }, { data: qs }] = await Promise.all([
+    sb.from('games').select('*').order('opened_at', { ascending: false }),
+    sb.from('quests').select('game_id,done'),
+  ]);
+  S.games = games || [];
+  S.counts = {}; (qs || []).forEach(q => { const c = S.counts[q.game_id] ||= { open: 0, done: 0 }; q.done ? c.done++ : c.open++ });
+}
+async function createGame(name, theme) {
+  const { data, error } = await sb.from('games').insert({ user_id: S.user.id, name: name.slice(0, 40), theme }).select('*').single();
+  if (error) { toast('Couldn\'t add that game.'); return null }
+  S.games.unshift(data); return data;
+}
+async function findOrCreateGame(name) {
+  return S.games.find(g => sameName(g.name, name)) || await createGame(name, themeFor(name));
+}
+function gameTile(g, attrs, sub) {
+  const t = byId(g.theme), bg = t.light ? '#17191c' : t.c.head;
+  return '<button type="button" class="gt" ' + attrs + ' style="background:' + bg + ';color:' + t.c.headInk + '"><svg viewBox="0 0 200 200" aria-hidden="true">' + t.art + '</svg>' +
+    '<b style="font-family:' + esc(t.fd) + ';text-transform:' + (t.tt || 'none') + ';font-size:' + Math.round(24 * t.ts) + 'px">' + esc(g.name) + '</b><span>' + esc(sub) + '</span></button>';
+}
+let hubMode = 'list'; // list | pick | shared
+function renderHub(mode) {
+  hubMode = mode; loadAllFonts();
+  if (!S.ro) applyHubTheme();
+  $('hubBanner').hidden = mode !== 'shared';
+  $('hubBack').hidden = !(mode === 'pick' && S.games.length);
+  $('hubAcctBtn').hidden = !S.user;
+  if (mode === 'shared') {
+    const n = S.shared?.name || 'A friend';
+    $('hubTag').textContent = n + ' shared their side quest boards with you.';
+    $('hubTitle').textContent = n + '\'s games';
+    $('hubBannerTitle').textContent = n + '\'s boards'; $('hubBannerSub').textContent = 'Pick a game to see the spots.';
+    $('hubBannerCta').textContent = S.user ? 'Go to my games' : 'Start my own board';
+    $('gameTiles').innerHTML = S.sharedGames.map(g => { const c = S.sharedQuests.filter(q => q.gameId === g.id); return gameTile(g, 'data-sg="' + esc(g.id) + '"', c.length + ' spot' + (c.length === 1 ? '' : 's')) }).join('') || '<div class="empty"><b>Nothing shared yet</b>These boards are empty for now.</div>';
+    return;
+  }
+  if (mode === 'pick') {
+    $('hubTag').textContent = S.games.length ? 'Add another game. Each one gets its own board and look.' : 'Screenshot a post about a secret spot. We read it and put every spot on your board.';
+    $('hubTitle').textContent = 'What are you playing?';
+    const have = new Set(S.games.map(g => g.name.toLowerCase()));
+    $('gameTiles').innerHTML = CATALOG.filter(c => !have.has(c.name.toLowerCase())).map(c => gameTile(c, 'data-new="' + esc(c.name) + '" data-theme="' + c.theme + '"', byId(c.theme).L.many + ' · ' + byId(c.theme).name + ' look')).join('') +
+      '<button type="button" class="gt add" id="otherGame"><i>+</i><b>Another game</b><span>Name it and pick a look</span></button>';
+    return;
+  }
+  $('hubTag').textContent = 'Pick a game to open its board.';
+  $('hubTitle').textContent = 'My games';
+  $('gameTiles').innerHTML = S.games.map(g => { const c = S.counts[g.id] || { open: 0, done: 0 }, t = byId(g.theme); return gameTile(g, 'data-g="' + esc(g.id) + '"', c.open + ' ' + t.L.open + (c.done ? ' · ' + c.done + ' ' + t.L.done : '')) }).join('') +
+    '<button type="button" class="gt add" id="addGame"><i>+</i><b>Add a game</b><span>Each game gets its own board</span></button>';
+}
+function applyHubTheme() { const g = S.game; S.game = null; applyTheme(byId('vice')); S.game = g; $('gameLabel').textContent = '' }
+async function showHub(mode) {
+  if (S.ro) { show('games'); renderHub('shared'); return }
+  show('games'); renderHub(mode || 'list');
+  if (mode !== 'pick') { await loadGames(); if (!$('games').hidden && hubMode === 'list') renderHub('list') }
+}
+async function openGame(g) {
+  S.game = g; S.filter = 'all'; S.q = ''; $('search').value = '';
+  try { localStorage.setItem(GKEY, g.id) } catch { }
+  show('app'); applyTheme(byId(g.theme));
+  if (S.ro) { S.quests = S.sharedQuests.filter(q => q.gameId === g.id); render(); return }
+  S.quests = []; render();
+  sb.from('games').update({ opened_at: new Date().toISOString() }).eq('id', g.id).then(() => { });
+  await loadBoard();
+}
+$('gameTiles').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.g) { const g = S.games.find(x => x.id === b.dataset.g); if (g) openGame(g) }
+  else if (b.dataset.sg) { const g = S.sharedGames.find(x => x.id === b.dataset.sg); if (g) openGame(g) }
+  else if (b.id === 'addGame') renderHub('pick');
+  else if (b.id === 'otherGame') { $('ngName').value = ''; renderThemes($('ngThemes'), 'classic'); openSheet('newGame'); setTimeout(() => $('ngName').focus(), 50) }
+  else if (b.dataset.new) { b.setAttribute('aria-busy', 'true'); const g = await createGame(b.dataset.new, b.dataset.theme); if (g) openGame(g); else b.removeAttribute('aria-busy') }
+});
+$('hubBack').onclick = () => renderHub('list');
+$('gamesBtn').onclick = () => showHub('list');
+$('ngThemes').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) $$('#ngThemes .th').forEach(x => x.setAttribute('aria-pressed', x === b)) });
+$('ngGo').onclick = async () => {
+  const name = $('ngName').value.trim(); if (!name) { $('ngName').focus(); return toast('Give the game a name.') }
+  if (S.games.some(g => sameName(g.name, name))) return toast('You already have a board for that game.');
+  const th = document.querySelector('#ngThemes [aria-pressed=true]')?.dataset.th || themeFor(name);
+  const g = await createGame(name, th); if (g) { closeSheet('newGame'); openGame(g) }
+};
 
 /* ---------- board ---------- */
 const FILTERS = () => [['all', 'All'], ['todo', L.fOpen], ['done', L.fDone], ['leg', 'Legendary']];
@@ -356,56 +449,91 @@ $('shareStop').onclick = async () => { const { error } = await sb.from('shares')
 
 function setSharedHeader() {
   const n = S.shared?.name || 'A friend';
-  $('sharedTitle').textContent = n + '\'s board';
+  $('sharedTitle').textContent = n + '\'s ' + (S.game?.name || '') + ' board';
   $('sharedSub').textContent = 'Shared with you on SideShots. ' + (S.user ? 'Copy any spot to your own board.' : 'Make your own board to save these and add your own.');
-  $('sharedCta').textContent = S.user ? 'Go to my board' : 'Start my own board';
+  $('sharedCta').textContent = S.user ? 'Go to my games' : 'Start my own board';
   $('boardTitle').textContent = n + '\'s ' + L.many;
 }
 async function openShared(token) {
-  S.ro = true; show('app');
-  $('dock').hidden = true; $('shareBtn').hidden = true; $('acctBtn').hidden = !S.user; $('sharedBanner').hidden = false; document.body.style.paddingBottom = '24px';
-  $('storeNote').textContent = 'Loading…';
-  const { data, error } = await sb.rpc('get_shared_board', { p_token: token });
-  if (error || !data) { S.quests = []; $('gallery').innerHTML = '<div class="empty"><b>Link not found</b>This share link was turned off or never existed. Ask your friend for a new one.</div>'; $('storeNote').textContent = ''; return }
-  S.shared = data;
-  S.quests = (data.quests || []).map(fromRow);
-  $('storeNote').textContent = '';
-  applyTheme(byId(data.theme));
+  S.ro = true;
+  $('dock').hidden = true; $('shareBtn').hidden = true; $('acctBtn').hidden = true; $('sharedBanner').hidden = false; document.body.style.paddingBottom = '24px';
+  $('gamesBtn').querySelector('span').textContent = 'Their games';
+  const { data, error } = await sb.rpc('get_shared_games', { p_token: token });
+  if (error || !data) {
+    show('games'); renderHub('shared'); applyTheme(byId('vice'));
+    $('hubBannerTitle').textContent = 'Link not found'; $('hubBannerSub').textContent = 'This share link was turned off or never existed. Ask your friend for a new one.';
+    $('gameTiles').innerHTML = ''; $('hubTitle').textContent = ''; return;
+  }
+  S.shared = data; S.sharedGames = data.games || []; S.sharedQuests = (data.quests || []).map(fromRow);
+  if (S.sharedGames.length === 1) return openGame(S.sharedGames[0]);
+  show('games'); applyTheme(byId('vice')); renderHub('shared');
 }
-$('sharedCta').onclick = () => { history.replaceState(null, '', '/'); S.ro = false; S.shared = null; $('sharedBanner').hidden = true; $('dock').hidden = false; $('shareBtn').hidden = false; document.body.style.paddingBottom = ''; boot() };
+function leaveShared() {
+  history.replaceState(null, '', '/'); S.ro = false; S.shared = null; S.game = null;
+  $('sharedBanner').hidden = true; $('dock').hidden = false; $('shareBtn').hidden = false; $('acctBtn').hidden = false; document.body.style.paddingBottom = '';
+  $('gamesBtn').querySelector('span').textContent = 'Games';
+  if (S.user) boot(); else { show('auth'); applyTheme(byId('vice')) }
+}
+$('sharedCta').onclick = leaveShared;
+$('hubBannerCta').onclick = leaveShared;
 async function copyGroup(key, btn) {
   const g = groups().find(x => x.k === key); if (!g || !S.user) return;
   btn.disabled = true; btn.textContent = 'Copying…';
+  if (!S.games.length) await loadGames();
+  const target = S.games.find(x => sameName(x.name, S.game.name)) || await createGame(S.game.name, S.game.theme);
+  if (!target) { btn.disabled = false; btn.textContent = 'Couldn\'t copy. Try again'; return }
   const map = new Map();
   for (const p of new Set(g.qs.flatMap(imgsOf))) {
     const dst = S.user.id + '/' + newId() + '.jpg';
     const { error } = await sb.storage.from(BUCKET).copy(p, dst);
     if (!error) map.set(p, dst);
   }
-  const { data: mine } = await sb.from('quests').select('title,code');
+  const { data: mine } = await sb.from('quests').select('title,code').eq('game_id', target.id);
   const have = mine || [];
   const post = newId(), now = Date.now();
   const rows = g.qs.filter(q => !have.some(h => (q.code && h.code === q.code) || h.title.toLowerCase() === q.title.toLowerCase()))
-    .map((q, i) => toRow({ ...q, id: newId(), imgs: imgsOf(q).map(p => map.get(p)).filter(Boolean), post, done: false, doneAt: null, created: now - i }));
+    .map((q, i) => toRow({ ...q, id: newId(), gameId: target.id, game: target.name, imgs: imgsOf(q).map(p => map.get(p)).filter(Boolean), post, done: false, doneAt: null, created: now - i }));
   const skipped = g.qs.length - rows.length;
   const { error } = rows.length ? await sb.from('quests').insert(rows) : { error: null };
-  btn.textContent = error ? 'Couldn\'t copy. Try again' : rows.length ? 'Copied to your board' : 'Already on your board';
+  btn.textContent = error ? 'Couldn\'t copy. Try again' : rows.length ? 'Copied to your ' + target.name + ' board' : 'Already on your board';
   btn.disabled = !error;
   if (!error) toast(rows.length ? fmt(rows.length === 1 ? L.added1 : L.addedN, { n: rows.length }) + (skipped ? ' ' + fmt(L.skipped, { n: skipped }) : '') : fmt(L.allDupe, { n: skipped }));
 }
 
-/* ---------- account: name, install, import, export ---------- */
-$('acctBtn').onclick = () => {
+/* ---------- settings: this board, account, install, import, export ---------- */
+function openSettings(fromHub) {
+  const board = !fromHub && S.game && !S.ro;
+  $('boardSect').hidden = !board; $('acctTop').classList.toggle('sect', !!board);
+  if (board) { $('gmName').value = S.game.name; renderThemes($('themeList'), S.game.theme); const d = $('gmDelete'); delete d.dataset.armed; d.textContent = 'Remove this game' }
   $('acEmail').textContent = 'Signed in as ' + (S.user?.email || '');
   $('acName').value = S.profile?.display_name || '';
   renderInstall(); openSheet('acctSheet');
+}
+$('acctBtn').onclick = () => openSettings(false);
+$('hubAcctBtn').onclick = () => openSettings(true);
+$('gmNameSave').onclick = async () => {
+  const v = $('gmName').value.trim().slice(0, 40); if (!v || !S.game) return;
+  if (S.games.some(g => g.id !== S.game.id && sameName(g.name, v))) return toast('You already have a board with that name.');
+  const { error } = await sb.from('games').update({ name: v }).eq('id', S.game.id);
+  if (error) return toast('Couldn\'t rename it.');
+  S.game.name = v; applyTheme(TH); toast('Renamed.');
+};
+$('gmDelete').onclick = async () => {
+  const b = $('gmDelete');
+  if (!b.dataset.armed) { b.dataset.armed = '1'; const n = S.quests.length; b.textContent = n ? 'Delete it and its ' + n + ' ' + (n === 1 ? L.one : L.many) + '? Tap again' : 'Sure? Tap again'; return }
+  const { error } = await sb.from('games').delete().eq('id', S.game.id);
+  if (error) return toast('Couldn\'t remove it.');
+  const name = S.game.name; S.games = S.games.filter(g => g.id !== S.game.id); S.game = null;
+  try { localStorage.removeItem(GKEY) } catch { }
+  closeSheet('acctSheet'); toast('Removed ' + name + '.');
+  showHub(S.games.length ? 'list' : 'pick');
 };
 $('acNameSave').onclick = async () => {
   const v = $('acName').value.trim().slice(0, 40);
   const { error } = await sb.from('profiles').update({ display_name: v || null }).eq('id', S.user.id);
   if (!error) { S.profile = { ...S.profile, display_name: v }; toast('Name saved.') } else toast('Couldn\'t save your name.');
 };
-$('signOutBtn').onclick = async () => { await sb.auth.signOut(); closeSheet('acctSheet'); S.quests = []; urlCache.clear(); show('auth'); setAuthMode('in') };
+$('signOutBtn').onclick = async () => { await sb.auth.signOut(); closeSheet('acctSheet'); S.quests = []; S.games = []; S.game = null; urlCache.clear(); applyTheme(byId('vice')); show('auth'); setAuthMode('in') };
 
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall() });
@@ -428,8 +556,22 @@ $('inImport').addEventListener('change', async e => {
   if (!d || d.app !== 'sideshots' || !Array.isArray(d.quests)) return toast('That file isn\'t a SideShots board.');
   const qs = d.quests.filter(q => q && typeof q === 'object' && q.title).slice(0, 2000);
   const images = d.images && typeof d.images === 'object' ? d.images : {};
-  const isDupe = q => S.quests.some(x => (q.code && x.code && x.code === String(q.code)) || (x.title || '').toLowerCase() === String(q.title).toLowerCase());
-  const keep = qs.filter(q => !isDupe(q));
+  importProgress(0, 1, 'Sorting spots into games…');
+  // Each spot goes to the board for its game. File games carry their theme; unknown names get a best guess.
+  await loadGames();
+  const fileGames = Array.isArray(d.games) ? d.games : [];
+  const fallback = S.game?.name || fileGames[0]?.name || 'GTA 6';
+  const gameFor = new Map();
+  for (const name of new Set(qs.map(q => String(q.gameName || q.game || '').trim() || fallback))) {
+    let g = S.games.find(x => sameName(x.name, name));
+    if (!g) { const fg = fileGames.find(x => sameName(x.name, name)); g = await createGame(name, fg && byId(fg.theme).id === fg.theme ? fg.theme : (themeFor(name) !== 'classic' ? themeFor(name) : (d.theme && byId(d.theme).id === d.theme ? d.theme : 'classic'))) }
+    if (g) gameFor.set(name.toLowerCase(), g);
+  }
+  const { data: existing } = await sb.from('quests').select('game_id,title,code');
+  const have = existing || [];
+  const gOf = q => gameFor.get((String(q.gameName || q.game || '').trim() || fallback).toLowerCase());
+  const isDupe = q => { const g = gOf(q); return have.some(x => x.game_id === g?.id && ((q.code && x.code && x.code === String(q.code)) || (x.title || '').toLowerCase() === String(q.title).toLowerCase())) };
+  const keep = qs.filter(q => gOf(q) && !isDupe(q));
   const keys = [...new Set(keep.flatMap(q => Array.isArray(q.imgs) ? q.imgs : (q.img ? [q.img] : [])))].filter(k => typeof images[k] === 'string');
   const total = keys.length + 1; let n = 0;
   importProgress(0, total, 'Moving ' + keys.length + ' screenshots…');
@@ -439,45 +581,51 @@ $('inImport').addEventListener('change', async e => {
     importProgress(++n, total, 'Moving screenshots… ' + n + ' of ' + keys.length);
   }
   const posts = new Map(), postId = p => { if (!p) return null; if (!posts.has(p)) posts.set(p, newId()); return posts.get(p) };
-  const rows = keep.map(q => ({
-    id: newId(), title: String(q.title).slice(0, 80), game: String(q.game || ''), area: String(q.area || ''), code: String(q.code || ''), notes: String(q.notes || ''), url: safeUrl(q.url),
+  const rows = keep.map(q => { const g = gOf(q); return {
+    id: newId(), gameId: g.id, title: String(q.title).slice(0, 80), game: g.name, area: String(q.area || ''), code: String(q.code || ''), notes: String(q.notes || ''), url: safeUrl(q.url),
     steps: (Array.isArray(q.steps) ? q.steps : []).map(String), loot: (Array.isArray(q.loot) ? q.loot : []).filter(l => l && l.name).map(l => ({ name: String(l.name), legendary: !!l.legendary })),
     imgs: (Array.isArray(q.imgs) ? q.imgs : (q.img ? [q.img] : [])).map(k => map.get(k)).filter(Boolean),
     post: postId(q.post), postTitle: String(q.postTitle || ''), done: !!q.done, doneAt: q.doneAt || null, created: Number(q.created) || Date.now(),
-  }));
-  const ok = await saveMany(rows);
-  importProgress(total, total, ok ? 'Done. ' + rows.length + ' added' + (qs.length - keep.length ? ', ' + (qs.length - keep.length) + ' already on your board.' : '.') : 'Some spots didn\'t save. Try the import again; finished ones are skipped.');
-  if (ok && d.theme && byId(d.theme).id === d.theme && TH.id === 'vice' && d.theme !== 'vice') { applyTheme(byId(d.theme)); saveTheme(d.theme) }
-  await loadBoard();
+  } });
+  const { error } = rows.length ? await sb.from('quests').insert(rows.map(toRow)) : { error: null };
+  const boards = [...new Set(rows.map(r => r.game))];
+  importProgress(total, total, error ? 'Some spots didn\'t save. Try the import again; finished ones are skipped.'
+    : 'Done. ' + rows.length + ' added' + (boards.length ? ' to ' + boards.join(', ') : '') + (qs.length - keep.length ? '. ' + (qs.length - keep.length) + ' were already there.' : '.'));
+  await loadGames();
+  if (S.game) await loadBoard(); else renderHub('list');
 });
 $('exportBtn').onclick = async () => {
   const b = $('exportBtn'); b.disabled = true; b.textContent = 'Packing it up…';
   try {
-    const paths = [...new Set(S.quests.flatMap(imgsOf))]; await signPaths(paths);
+    await loadGames();
+    const { data } = await sb.from('quests').select('*').order('created_at', { ascending: false });
+    const names = new Map(S.games.map(g => [g.id, g.name]));
+    const quests = (data || []).map(fromRow).map(q => ({ ...q, gameName: names.get(q.gameId) || q.game }));
+    const paths = [...new Set(quests.flatMap(imgsOf))]; await signPaths(paths);
     const images = {};
     for (const p of paths) { try { const r = await fetch(cachedUrl(p)); images[p] = await blobToDataUrl(await r.blob()) } catch { } }
-    const out = { app: 'sideshots', version: 1, source: 'webapp', exportedAt: new Date().toISOString(), theme: TH.id, quests: S.quests, images };
+    const out = { app: 'sideshots', version: 2, source: 'webapp', exportedAt: new Date().toISOString(), games: S.games.map(g => ({ name: g.name, theme: g.theme })), quests, images };
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
-    a.download = 'sideshots-board-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
-  } finally { b.disabled = false; b.textContent = 'Download my board' }
+    a.download = 'sideshots-boards-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
+  } finally { b.disabled = false; b.textContent = 'Download my boards' }
 };
 
 /* ---------- boot ---------- */
 async function loadProfile() {
   const { data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle();
-  S.profile = data || { id: S.user.id, theme: 'vice', display_name: '' };
+  S.profile = data || { id: S.user.id, display_name: '' };
 }
 let booted = null;
 async function boot() {
   if (S.ro) return;
-  show('app'); $('acctBtn').hidden = false;
-  await loadProfile();
-  applyTheme(byId(S.profile.theme || localStorage.getItem(TKEY) || 'vice'));
-  await loadBoard();
+  await Promise.all([loadProfile(), loadGames()]);
+  if (!S.games.length) return showHub('pick');
+  let last = null; try { last = localStorage.getItem(GKEY) } catch { }
+  const g = S.games.find(x => x.id === last) || (S.games.length === 1 ? S.games[0] : null);
+  if (g) openGame(g); else showHub('list');
 }
 const shareToken = new URLSearchParams(location.search).get('s');
-let start = 'vice'; try { start = localStorage.getItem(TKEY) || 'vice' } catch { }
-applyTheme(byId(start)); setAuthMode('up');
+applyTheme(byId('vice')); setAuthMode('up');
 
 sb.auth.onAuthStateChange((event, session) => {
   const u = session?.user || null;
@@ -487,8 +635,8 @@ sb.auth.onAuthStateChange((event, session) => {
   if (!changed && event !== 'INITIAL_SESSION') return;
   setTimeout(() => { // leave the auth callback before calling Supabase again
     if (shareToken && !booted) { booted = openShared(shareToken); return }
-    if (S.ro) { setSharedHeader(); $('acctBtn').hidden = !u; render(); return }
+    if (S.ro) { if (!$('app').hidden) { setSharedHeader(); render() } else renderHub('shared'); return }
     if (u) boot(); else show('auth');
   }, 0);
 });
-window.addEventListener('focus', () => { if (S.user && !S.ro && document.visibilityState === 'visible') loadBoard() });
+window.addEventListener('focus', () => { if (S.user && !S.ro && S.game && !$('app').hidden && document.visibilityState === 'visible') loadBoard() });

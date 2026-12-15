@@ -171,3 +171,20 @@ details p{margin:4px 0 0}
 .shots img[data-pending]{background:var(--line)}
 .topCol{flex-direction:column;align-items:flex-end;gap:8px;margin-bottom:-38px;position:relative;z-index:2}
 .topRow{display:flex;gap:8px;align-items:center}
+
+/* ---------- games hub ---------- */
+.eyebrow{margin:0 0 2px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--headMuted)}
+#games main{padding-bottom:40px}
+#games .bar{flex-direction:row;align-items:center;justify-content:space-between}
+.gameGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:620px){.gameGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:960px){.gameGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.gt{position:relative;display:flex;flex-direction:column;justify-content:flex-end;text-align:left;min-height:150px;padding:14px;border-radius:16px;overflow:hidden;border:0;box-shadow:0 6px 18px #0004}
+.gt svg{position:absolute;right:-24px;top:-24px;width:120px;height:120px;opacity:.95;pointer-events:none}
+.gt b{position:relative;display:block;font-weight:400;line-height:1.02;font-size:24px}
+.gt span{position:relative;display:block;margin-top:6px;font-size:13px;font-weight:600;opacity:.85}
+.gt.add{background:var(--panel);color:var(--ink);border:2px dashed var(--line);box-shadow:none;align-items:center;justify-content:center;text-align:center}
+.gt.add b{font-family:var(--fd);font-size:calc(22px * var(--ts))}
+.gt.add i{font-style:normal;font-size:36px;line-height:1;margin-bottom:6px;color:var(--acc)}
+.gt[aria-busy=true]{opacity:.6}
+#acctSheet h3{font-size:calc(20px * var(--ts))}

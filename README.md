@@ -40,6 +40,7 @@ Optional: `DAILY_SHOT_LIMIT` (default 30 screenshots per user per day) caps your
 | AI function | `supabase/functions/read-shot/index.ts` |
 | Schema, policies, storage | `supabase/migrations/` |
 
+- **Game boards:** first run asks what you're playing and shows game tiles. Each game is its own board with its own theme (Settings > This board). The Games button switches boards.
 - **Per-user data:** every row and screenshot folder is locked to its owner by row level security.
-- **Sharing:** the Share button makes a link like `/?s=TOKEN`. Anyone with it gets a read-only view (no account needed). Signed-in friends can copy spots to their own board. "Stop sharing" turns the link and screenshot access off.
+- **Sharing:** the Share button makes a link like `/?s=TOKEN`. Anyone with it gets a read-only view of every game board (no account needed). Signed-in friends can copy spots to their own board. "Stop sharing" turns the link and screenshot access off.
 - **Moving boards:** Account > "Import a board file" takes a SideShots export (from the Claude preview or another account). "Download my board" makes one.

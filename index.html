@@ -23,7 +23,6 @@
   <header>
     <div class="art" aria-hidden="true"></div>
     <div class="wrap">
-      <div class="top"><span class="sp"></span><button type="button" class="pill themeBtn"><i></i><span class="themeName">Theme</span></button></div>
       <h1 class="logo">Side<em>Shots</em></h1>
       <p class="tag">Screenshot a post about a secret spot. We read it and put every spot on your board.</p>
     </div>
@@ -51,16 +50,34 @@
   </div></main>
 </div>
 
+<!-- ============ game list / first-run picker ============ -->
+<div id="games" hidden>
+  <header>
+    <div class="art" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="top topCol"><div class="topRow"><button type="button" class="pill iconOnly" id="hubAcctBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div>
+      <h1 class="logo">Side<em>Shots</em></h1>
+      <p class="tag" id="hubTag"></p>
+    </div>
+  </header>
+  <main><div class="wrap">
+    <div id="hubBanner" class="banner" hidden><div><b id="hubBannerTitle"></b><div class="small muted" id="hubBannerSub"></div></div><button type="button" class="go" id="hubBannerCta"></button></div>
+    <div class="bar"><h2 id="hubTitle"></h2><button type="button" class="linkBtn" id="hubBack" hidden>Back to my games</button></div>
+    <div class="gameGrid" id="gameTiles"></div>
+  </div></main>
+</div>
+
 <!-- ============ board ============ -->
 <div id="app" hidden>
 <header>
   <div class="art" aria-hidden="true"></div>
   <div class="wrap">
     <div class="top topCol">
-      <div class="topRow"><button type="button" class="pill themeBtn"><i></i><span class="themeName">Theme</span></button>
-      <button type="button" class="pill iconOnly" id="acctBtn" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></div>
+      <div class="topRow"><button type="button" class="pill" id="gamesBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>Games</span></button>
+      <button type="button" class="pill iconOnly" id="acctBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
       <button type="button" class="pill" id="shareBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Share</span></button>
     </div>
+    <p class="eyebrow" id="gameLabel"></p>
     <h1 class="logo">Side<em>Shots</em></h1>
     <p class="tag" id="tagLine" data-l="tag"></p>
     <div class="stats"><div><b id="stTodo">0</b><span data-l="open"></span></div><div><b id="stDone">0</b><span data-l="done"></span></div><div class="lg"><b id="stLeg">0</b><span>legendary</span></div></div>
@@ -100,18 +117,19 @@
   <div class="actions"><button type="button" id="btnCancel">Cancel</button><button class="go" type="button" id="btnSave" data-l="save"></button></div>
 </div></div>
 
-<!-- ============ themes ============ -->
-<div class="sheet" id="themeSheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="thTitle">
-  <h2 id="thTitle">Pick your world</h2>
-  <p class="muted small" style="margin:4px 0 0">Changes the colors, fonts and wording. Your quests stay the same.</p>
-  <div class="themes" id="themeList"></div>
-  <div class="actions"><button type="button" data-close="themeSheet">Done</button></div>
+<!-- ============ another game ============ -->
+<div class="sheet" id="newGame" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="ngTitle">
+  <h2 id="ngTitle">Another game</h2>
+  <label for="ngName">What's it called?</label><input id="ngName" maxlength="40" placeholder="e.g. Assassin's Creed Shadows">
+  <label>Pick a look</label>
+  <div class="themes" id="ngThemes"></div>
+  <div class="actions"><button type="button" data-close="newGame">Cancel</button><button type="button" class="go" id="ngGo">Start this board</button></div>
 </div></div>
 
 <!-- ============ share ============ -->
 <div class="sheet" id="shareSheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="shTitle">
-  <h2 id="shTitle">Share your board</h2>
-  <p class="muted small" style="margin:4px 0 0">Friends get a read-only view of your list and screenshots. They don't need an account to look. If they have one, they can copy spots to their own board.</p>
+  <h2 id="shTitle">Share your boards</h2>
+  <p class="muted small" style="margin:4px 0 0">Friends get a read-only view of all your game boards and screenshots. They don't need an account to look. If they have one, they can copy spots to their own board.</p>
   <div id="shareOff" class="shareBox">
     <p style="margin:0">Your board is private right now.</p>
     <div class="btnRow"><button type="button" class="go" id="shareStart">Make a share link</button></div>
@@ -128,11 +146,23 @@
 
 <!-- ============ account ============ -->
 <div class="sheet" id="acctSheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="acTitle">
-  <h2 id="acTitle">Your account</h2>
+  <h2 id="acTitle">Settings</h2>
+  <div id="boardSect">
+    <h3 style="margin-top:14px">This board</h3>
+    <label for="gmName">Game</label>
+    <div class="shareUrl"><input id="gmName" maxlength="40"><button type="button" id="gmNameSave">Save</button></div>
+    <label>Theme</label>
+    <p class="muted small" style="margin:0">Changes the colors, fonts and wording for this game only.</p>
+    <div class="themes" id="themeList"></div>
+    <div class="btnRow"><button type="button" class="danger" id="gmDelete">Remove this game</button></div>
+  </div>
+  <div class="sect" id="acctTop">
+  <h3>Account</h3>
   <p class="muted small" style="margin:4px 0 0" id="acEmail"></p>
   <label for="acName">Gamer tag</label>
   <div class="shareUrl"><input id="acName" maxlength="40"><button type="button" id="acNameSave">Save</button></div>
   <p class="small muted" style="margin:6px 0 0">Friends see this name on your shared board.</p>
+  </div>
 
   <div class="sect" id="installSect">
     <h3>Put it on your phone</h3>
@@ -142,15 +172,15 @@
 
   <div class="sect">
     <h3>Bring your old board</h3>
-    <p class="small muted">Used the SideShots preview in Claude? Pick the export file and your jobs and screenshots move here. Spots you already have are skipped.</p>
+    <p class="small muted">Used the SideShots preview in Claude? Pick the export file and your spots and screenshots move here, each into its game's board. Spots you already have are skipped.</p>
     <div class="btnRow"><label class="fileBtn" for="inImport">Import a board file<input id="inImport" type="file" accept="application/json,.json"></label></div>
     <div id="importProg" hidden><div class="prog big"><i id="importBar" style="width:0"></i></div><p class="small muted" id="importText" style="margin:6px 0 0"></p></div>
   </div>
 
   <div class="sect">
     <h3>Back it up</h3>
-    <p class="small muted">Download your whole board, screenshots included, as one file.</p>
-    <div class="btnRow"><button type="button" id="exportBtn">Download my board</button></div>
+    <p class="small muted">Download every game board, screenshots included, as one file.</p>
+    <div class="btnRow"><button type="button" id="exportBtn">Download my boards</button></div>
   </div>
 
   <div class="sect">
