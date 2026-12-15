@@ -169,3 +169,5 @@ details p{margin:4px 0 0}
 .ro .chk{pointer-events:none}
 .copyBtn{margin:0 16px 14px;width:calc(100% - 32px);min-height:42px;font-size:14px}
 .shots img[data-pending]{background:var(--line)}
+.topCol{flex-direction:column;align-items:flex-end;gap:8px;margin-bottom:-38px;position:relative;z-index:2}
+.topRow{display:flex;gap:8px;align-items:center}
