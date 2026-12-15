@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // 5173 and 5180 are taken on Steve's machine.
+  server: { port: 5190, strictPort: true },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',

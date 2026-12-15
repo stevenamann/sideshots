@@ -12,7 +12,7 @@ Screenshot a post about a secret game spot. SideShots reads it with Claude and t
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
+npm run dev      # http://localhost:5190
 npm run build    # outputs dist/
 ```
 
