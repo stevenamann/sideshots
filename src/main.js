@@ -2,6 +2,7 @@ import './pwa.js';
 import { sb, BUCKET } from './supabase.js';
 import { T, byId, fmt, fontUrl, BODY_FONTS, isDark } from './themes.js';
 import { resizeImage, blobToDataUrl, dataUrlToBlob, newId } from './images.js';
+import { installState, onInstallChange, promptInstall, placeInstallBar } from './install.js';
 
 /* ---------- basics ---------- */
 const $ = id => document.getElementById(id);
@@ -23,7 +24,7 @@ function platform(u) {
 }
 
 /* ---------- views ---------- */
-function show(view) { $('auth').hidden = view !== 'auth'; $('games').hidden = view !== 'games'; $('app').hidden = view !== 'app'; window.scrollTo(0, 0) }
+function show(view) { $('auth').hidden = view !== 'auth'; $('games').hidden = view !== 'games'; $('app').hidden = view !== 'app'; placeInstallBar(); window.scrollTo(0, 0) }
 
 /* ---------- theme ---------- */
 function applyTheme(t) {
@@ -535,19 +536,16 @@ $('acNameSave').onclick = async () => {
 };
 $('signOutBtn').onclick = async () => { await sb.auth.signOut(); closeSheet('acctSheet'); S.quests = []; S.games = []; S.game = null; urlCache.clear(); applyTheme(byId('vice')); show('auth'); setAuthMode('in') };
 
-let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall() });
-window.addEventListener('appinstalled', () => { installEvt = null; renderInstall(); toast('SideShots is on your home screen.') });
 function renderInstall() {
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  $('installBtn').hidden = !installEvt || standalone;
+  const { evt, standalone, ios } = installState();
+  $('installBtn').hidden = !evt || standalone;
   $('installHow').textContent = standalone ? 'You\'re using the installed app. Nice.'
-    : installEvt ? 'Add SideShots to your home screen. It opens full screen like a regular app.'
+    : evt ? 'Add SideShots to your home screen. It opens full screen like a regular app.'
     : ios ? 'In Safari, tap the Share button, then Add to Home Screen. It opens full screen like a regular app.'
     : 'In your browser menu, choose Install app or Add to Home screen.';
 }
-$('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; renderInstall() };
+onInstallChange(renderInstall);
+$('installBtn').onclick = async () => { await promptInstall(); renderInstall() };
 
 function importProgress(done, total, text) { $('importProg').hidden = false; $('importBar').style.width = Math.round(done / Math.max(total, 1) * 100) + '%'; $('importText').textContent = text }
 $('inImport').addEventListener('change', async e => {

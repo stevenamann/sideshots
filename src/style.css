@@ -188,3 +188,16 @@ details p{margin:4px 0 0}
 .gt.add i{font-style:normal;font-size:36px;line-height:1;margin-bottom:6px;color:var(--acc)}
 .gt[aria-busy=true]{opacity:.6}
 #acctSheet h3{font-size:calc(20px * var(--ts))}
+
+/* ---------- install prompt ---------- */
+.installBar{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;max-width:520px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:center;padding:14px;border-radius:18px;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:0 12px 32px #0007;animation:ibIn .35s ease-out}
+.installBar.overDock{bottom:calc(128px + env(safe-area-inset-bottom))}
+.installBar img{border-radius:12px}
+.ibText > b{display:block;font-family:var(--fd);font-weight:400;font-size:calc(20px * var(--ts));text-transform:var(--tt);line-height:1.1}
+.ibText span{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.ibText svg{width:16px;height:16px;vertical-align:-3px}
+.ibText span b{font-weight:700;color:var(--ink)}
+.ibBtns{grid-column:1/-1;display:flex;gap:8px}
+.ibBtns button{flex:1;min-height:44px}
+#ibLater{background:none}
+@keyframes ibIn{from{transform:translateY(20px);opacity:0}}

@@ -7,6 +7,8 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
+      // Service worker in dev too, so the install prompt works on localhost.
+      devOptions: { enabled: true, type: 'module', navigateFallback: 'index.html' },
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-64.png'],
       manifest: {
         name: 'SideShots',
