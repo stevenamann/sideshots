@@ -126,6 +126,13 @@
   <div class="actions"><button type="button" data-close="newGame">Cancel</button><button type="button" class="go" id="ngGo">Start this board</button></div>
 </div></div>
 
+<div class="sheet" id="delGame" hidden><div class="box" role="alertdialog" aria-modal="true" aria-labelledby="dgTitle" aria-describedby="dgText">
+  <h2 id="dgTitle">Delete this game?</h2>
+  <p id="dgText" class="muted"></p>
+  <p class="dgWarn">This can't be undone.</p>
+  <div class="actions"><button type="button" data-close="delGame" id="dgCancel">Keep it</button><button type="button" class="dangerFill" id="dgGo">Delete forever</button></div>
+</div></div>
+
 <!-- ============ share ============ -->
 <div class="sheet" id="shareSheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="shTitle">
   <h2 id="shTitle">Share your boards</h2>
@@ -154,7 +161,7 @@
     <label>Theme</label>
     <p class="muted small" style="margin:0">Changes the colors, fonts and wording for this game only.</p>
     <div class="themes" id="themeList"></div>
-    <div class="btnRow"><button type="button" class="danger" id="gmDelete">Remove this game</button></div>
+    <div class="btnRow"><button type="button" class="danger" id="gmDelete">Delete this game</button></div>
   </div>
   <div class="sect" id="acctTop">
   <h3>Account</h3>

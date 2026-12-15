@@ -281,6 +281,7 @@ async function createGame(name, theme) {
 async function findOrCreateGame(name) {
   return S.games.find(g => sameName(g.name, name)) || await createGame(name, themeFor(name));
 }
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
 function gameTile(g, attrs, sub) {
   const t = byId(g.theme), bg = t.light ? '#17191c' : t.c.head;
   return '<button type="button" class="gt" ' + attrs + ' style="background:' + bg + ';color:' + t.c.headInk + '"><svg viewBox="0 0 200 200" aria-hidden="true">' + t.art + '</svg>' +
@@ -312,7 +313,8 @@ function renderHub(mode) {
   }
   $('hubTag').textContent = 'Pick a game to open its board.';
   $('hubTitle').textContent = 'My games';
-  $('gameTiles').innerHTML = S.games.map(g => { const c = S.counts[g.id] || { open: 0, done: 0 }, t = byId(g.theme); return gameTile(g, 'data-g="' + esc(g.id) + '"', c.open + ' ' + t.L.open + (c.done ? ' · ' + c.done + ' ' + t.L.done : '')) }).join('') +
+  $('gameTiles').innerHTML = S.games.map(g => { const c = S.counts[g.id] || { open: 0, done: 0 }, t = byId(g.theme); return '<div class="gtWrap">' + gameTile(g, 'data-g="' + esc(g.id) + '"', c.open + ' ' + t.L.open + (c.done ? ' · ' + c.done + ' ' + t.L.done : '')) +
+    '<button type="button" class="gtDel" data-del="' + esc(g.id) + '" aria-label="Delete ' + esc(g.name) + '" title="Delete ' + esc(g.name) + '">' + TRASH + '</button></div>' }).join('') +
     '<button type="button" class="gt add" id="addGame"><i>+</i><b>Add a game</b><span>Each game gets its own board</span></button>';
 }
 function applyHubTheme() { const g = S.game; S.game = null; applyTheme(byId('vice')); S.game = g; $('gameLabel').textContent = '' }
@@ -332,7 +334,8 @@ async function openGame(g) {
 }
 $('gameTiles').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.g) { const g = S.games.find(x => x.id === b.dataset.g); if (g) openGame(g) }
+  if (b.dataset.del) { const g = S.games.find(x => x.id === b.dataset.del); if (g) askDeleteGame(g) }
+  else if (b.dataset.g) { const g = S.games.find(x => x.id === b.dataset.g); if (g) openGame(g) }
   else if (b.dataset.sg) { const g = S.sharedGames.find(x => x.id === b.dataset.sg); if (g) openGame(g) }
   else if (b.id === 'addGame') renderHub('pick');
   else if (b.id === 'otherGame') { $('ngName').value = ''; renderThemes($('ngThemes'), 'classic'); openSheet('newGame'); setTimeout(() => $('ngName').focus(), 50) }
@@ -505,7 +508,7 @@ async function copyGroup(key, btn) {
 function openSettings(fromHub) {
   const board = !fromHub && S.game && !S.ro;
   $('boardSect').hidden = !board; $('acctTop').classList.toggle('sect', !!board);
-  if (board) { $('gmName').value = S.game.name; renderThemes($('themeList'), S.game.theme); const d = $('gmDelete'); delete d.dataset.armed; d.textContent = 'Remove this game' }
+  if (board) { $('gmName').value = S.game.name; renderThemes($('themeList'), S.game.theme); }
   $('acEmail').textContent = 'Signed in as ' + (S.user?.email || '');
   $('acName').value = S.profile?.display_name || '';
   renderInstall(); openSheet('acctSheet');
@@ -519,15 +522,40 @@ $('gmNameSave').onclick = async () => {
   if (error) return toast('Couldn\'t rename it.');
   S.game.name = v; applyTheme(TH); toast('Renamed.');
 };
-$('gmDelete').onclick = async () => {
-  const b = $('gmDelete');
-  if (!b.dataset.armed) { b.dataset.armed = '1'; const n = S.quests.length; b.textContent = n ? 'Delete it and its ' + n + ' ' + (n === 1 ? L.one : L.many) + '? Tap again' : 'Sure? Tap again'; return }
-  const { error } = await sb.from('games').delete().eq('id', S.game.id);
-  if (error) return toast('Couldn\'t remove it.');
-  const name = S.game.name; S.games = S.games.filter(g => g.id !== S.game.id); S.game = null;
-  try { localStorage.removeItem(GKEY) } catch { }
-  closeSheet('acctSheet'); toast('Removed ' + name + '.');
-  showHub(S.games.length ? 'list' : 'pick');
+$('gmDelete').onclick = () => { if (S.game) askDeleteGame(S.game) };
+
+/* delete a game: confirm, then remove its quests (cascade) and screenshots */
+let delTarget = null;
+async function askDeleteGame(g) {
+  delTarget = g;
+  const t = byId(g.theme);
+  $('dgTitle').textContent = 'Delete ' + g.name + '?';
+  $('dgText').textContent = 'Counting what\'s on this board…';
+  $('dgGo').disabled = true; $('dgGo').textContent = 'Delete forever';
+  openSheet('delGame'); $('dgCancel').focus();
+  const { data, error } = await sb.from('quests').select('id,imgs').eq('game_id', g.id);
+  if (delTarget !== g) return;
+  if (error) { $('dgText').textContent = 'Couldn\'t check this board. Try again in a moment.'; return }
+  g._delRows = data || [];
+  const n = g._delRows.length, shots = new Set(g._delRows.flatMap(imgsOf)).size;
+  $('dgText').textContent = n
+    ? 'This deletes the ' + g.name + ' board and all ' + n + ' ' + (n === 1 ? t.L.one : t.L.many) + ' on it' + (shots ? ', plus ' + shots + ' screenshot' + (shots === 1 ? '' : 's') : '') + '.'
+    : 'This deletes the ' + g.name + ' board. It has nothing on it yet.';
+  $('dgGo').disabled = false;
+}
+$('dgGo').onclick = async () => {
+  const g = delTarget; if (!g) return;
+  const b = $('dgGo'); b.disabled = true; b.textContent = 'Deleting…';
+  const paths = [...new Set((g._delRows || []).flatMap(imgsOf))];
+  const { error } = await sb.from('games').delete().eq('id', g.id);
+  if (error) { b.disabled = false; b.textContent = 'Delete forever'; return toast('Couldn\'t delete it. Try again.') }
+  for (let i = 0; i < paths.length; i += 100) { try { await sb.storage.from(BUCKET).remove(paths.slice(i, i + 100)) } catch { } }
+  delTarget = null;
+  S.games = S.games.filter(x => x.id !== g.id); delete S.counts[g.id];
+  const wasOpen = S.game?.id === g.id;
+  if (wasOpen) { S.game = null; S.quests = []; try { localStorage.removeItem(GKEY) } catch { } }
+  closeSheet('delGame'); closeSheet('acctSheet'); toast('Deleted ' + g.name + '.');
+  if (wasOpen || !$('games').hidden) showHub(S.games.length ? 'list' : 'pick');
 };
 $('acNameSave').onclick = async () => {
   const v = $('acName').value.trim().slice(0, 40);

@@ -201,3 +201,13 @@ details p{margin:4px 0 0}
 .ibBtns button{flex:1;min-height:44px}
 #ibLater{background:none}
 @keyframes ibIn{from{transform:translateY(20px);opacity:0}}
+
+/* game delete */
+.gtWrap{position:relative;display:flex}
+.gtWrap .gt{flex:1}
+.gtDel{position:absolute;left:8px;top:8px;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:#0008;border:1px solid #fff3;color:#fff;z-index:1}
+.gtDel svg{width:18px;height:18px}
+.gtDel:hover,.gtDel:focus-visible{background:#c0392b}
+.dgWarn{color:#ff8b7a;font-weight:700;margin:8px 0 0}
+.dangerFill{background:#d64533;border-color:#d64533;color:#fff}
+.dangerFill[disabled]{opacity:.6}
