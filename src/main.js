@@ -325,6 +325,7 @@ function renderHub(mode) {
   hubMode = mode; loadAllFonts();
   if (!S.ro) applyHubTheme();
   $('hubBanner').hidden = mode !== 'shared';
+  $('intro').hidden = !(mode === 'pick' && !S.games.length);
   $('hubBack').hidden = !(mode === 'pick' && S.games.length);
   $('hubAcctBtn').hidden = S.ro;
   if (mode === 'shared') {
@@ -337,8 +338,8 @@ function renderHub(mode) {
     return;
   }
   if (mode === 'pick') {
-    $('hubTag').textContent = S.games.length ? 'Add another game. Each one gets its own board and look.' : 'Screenshot a post about a secret spot. We read it and put every spot on your board.';
-    $('hubTitle').textContent = 'What are you playing?';
+    $('hubTag').textContent = S.games.length ? 'Add another game. Each one gets its own board and look.' : 'Random posts in. Side quests out.';
+    $('hubTitle').textContent = S.games.length ? 'What are you playing?' : 'Pick your game';
     const have = new Set(S.games.map(g => g.name.toLowerCase()));
     $('gameTiles').innerHTML = CATALOG.filter(c => !have.has(c.name.toLowerCase())).map(c => gameTile(c, 'data-new="' + esc(c.name) + '" data-theme="' + c.theme + '"', byId(c.theme).L.many + ' · ' + byId(c.theme).name + ' look')).join('') +
       '<button type="button" class="gt add" id="otherGame"><i>+</i><b>Another game</b><span>Name it and pick a look</span></button>';
@@ -376,6 +377,7 @@ $('gameTiles').addEventListener('click', async e => {
   else if (b.dataset.new) { b.setAttribute('aria-busy', 'true'); const g = await createGame(b.dataset.new, b.dataset.theme); if (g) openGame(g); else b.removeAttribute('aria-busy') }
 });
 $('hubBack').onclick = () => renderHub('list');
+$('introCta').onclick = () => $('hubTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
 $('gamesBtn').onclick = () => showHub('list');
 $('ngThemes').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) $$('#ngThemes .th').forEach(x => x.setAttribute('aria-pressed', x === b)) });
 $('ngGo').onclick = async () => {
