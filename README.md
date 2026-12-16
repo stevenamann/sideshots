@@ -21,7 +21,12 @@ The Supabase URL and publishable key are built in. Override them with `VITE_SUPA
 ## Deploy (Vercel or Netlify)
 
 1. Import this repo. Build command `npm run build`, output folder `dist`. No rewrites are needed.
-2. In Supabase, open **Authentication > URL Configuration**. Set **Site URL** to your live URL and add it to **Redirect URLs**. Confirmation and password reset emails link there.
+2. In Supabase, open **Authentication > URL Configuration**. Set **Site URL** to your live production URL and add it to **Redirect URLs**. Confirmation and password reset emails link there.
+3. On Vercel, open **Settings > Deployment Protection** and turn **Vercel Authentication** off (or limit it to preview deployments). Otherwise visitors who aren't signed in to your Vercel team, including anyone opening an email link, get a Vercel login page.
+
+## Guest play
+
+New visitors start right away with no account. Their boards live on the device (localStorage, screenshots in IndexedDB) and are capped at one game and 25 spots (`GUEST_GAMES`, `GUEST_SPOTS` in `src/main.js`). Sharing needs an account. When a guest makes an account or signs in on that device, their boards move into the account and the device copy is cleared (`src/local.js`, `moveGuestBoards` in `src/main.js`).
 
 ## Turn on the AI
 
@@ -29,7 +34,7 @@ The `read-shot` function needs an Anthropic API key:
 
 Supabase dashboard > **Edge Functions > Secrets** > add `ANTHROPIC_API_KEY`.
 
-Optional: `DAILY_SHOT_LIMIT` (default 30 screenshots per user per day) caps your API bill.
+Optional: `DAILY_SHOT_LIMIT` (default 30 screenshots per user per day) caps your API bill. Guests are limited by `GUEST_SHOT_LIMIT` (default 6 per network per day) and `GUEST_DAILY_TOTAL` (default 300 across all guests per day). The function is deployed with `verify_jwt` off so guests can call it; it checks signed-in users itself.
 
 ## How it fits together
 

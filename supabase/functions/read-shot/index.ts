@@ -1,5 +1,8 @@
 // Reads game screenshots with Claude and returns the side quests found in them.
-// Secrets: ANTHROPIC_API_KEY (required), DAILY_SHOT_LIMIT (optional, default 30).
+// Secrets: ANTHROPIC_API_KEY (required), DAILY_SHOT_LIMIT (optional, default 30),
+// GUEST_SHOT_LIMIT (per network per day for players without an account, default 6),
+// GUEST_DAILY_TOTAL (all guests together per day, default 300).
+// Deployed with verify_jwt off so guests can call it; signed-in players are checked here.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -35,21 +38,37 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
   const auth = req.headers.get("Authorization") ?? "";
+  const token = auth.replace(/^Bearer\s+/i, "");
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: auth } },
   });
-  const { data: { user } } = await sb.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
-  if (!user) return json({ error: "not_signed_in" }, 401);
+  const user = token.split(".").length === 3 ? (await sb.auth.getUser(token)).data.user : null;
 
   let body: { images?: { media_type: string; data: string }[]; game?: string };
   try { body = await req.json(); } catch { return json({ error: "bad_request" }, 400); }
   const images = (body.images ?? []).filter((i) => i && MEDIA.has(i.media_type) && typeof i.data === "string").slice(0, 6);
   if (!images.length) return json({ error: "no_images" }, 400);
 
-  const limit = Number(Deno.env.get("DAILY_SHOT_LIMIT") ?? "30");
-  const { data: used, error: usageErr } = await sb.rpc("bump_ai_usage_v2", { p_shots: images.length, p_limit: limit });
-  if (usageErr) return json({ error: "usage_check_failed" }, 500);
-  if (used === -1) return json({ error: "daily_limit", limit }, 429);
+  if (user) {
+    const limit = Number(Deno.env.get("DAILY_SHOT_LIMIT") ?? "30");
+    const { data: used, error: usageErr } = await sb.rpc("bump_ai_usage_v2", { p_shots: images.length, p_limit: limit });
+    if (usageErr) return json({ error: "usage_check_failed" }, 500);
+    if (used === -1) return json({ error: "daily_limit", limit }, 429);
+  } else {
+    // Guest: count by a hash of the caller's network address (never stored raw), plus a cap for all guests.
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+    const day = new Date().toISOString().slice(0, 10);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sideshots:" + day + ":" + ip));
+    const key = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+    const { data: ok, error: gErr } = await admin.rpc("bump_guest_usage", {
+      p_key: key, p_shots: images.length,
+      p_limit: Number(Deno.env.get("GUEST_SHOT_LIMIT") ?? "6"),
+      p_total: Number(Deno.env.get("GUEST_DAILY_TOTAL") ?? "300"),
+    });
+    if (gErr) return json({ error: "usage_check_failed" }, 500);
+    if (ok !== true) return json({ error: "guest_limit" }, 429);
+  }
 
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return json({ error: "ai_not_configured" }, 503);

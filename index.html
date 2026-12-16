@@ -42,7 +42,10 @@
         <div id="authMsg" class="formMsg" hidden></div>
       </form>
     </div>
+    <div style="text-align:center;margin-top:14px"><button type="button" class="linkBtn" id="authBack">Not now, keep playing</button></div>
     <ul class="perks">
+      <li>Everything you've added so far moves into your account.</li>
+      <li>Add every game you play, with no limit on spots.</li>
       <li>Your board follows you to every device.</li>
       <li>Share your list with friends in one tap.</li>
       <li>Install it on your phone, no app store needed.</li>
@@ -126,6 +129,18 @@
   <div class="actions"><button type="button" data-close="newGame">Cancel</button><button type="button" class="go" id="ngGo">Start this board</button></div>
 </div></div>
 
+<div class="sheet" id="upsell" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="upTitle">
+  <h2 id="upTitle">Save your stuff</h2>
+  <p id="upText" class="muted"></p>
+  <ul class="perks small">
+    <li>It's free and takes 20 seconds.</li>
+    <li>Everything you've added moves into your account.</li>
+    <li>Use it on your phone and your computer.</li>
+  </ul>
+  <div class="actions"><button type="button" data-close="upsell">Not now</button><button type="button" class="go" id="upGo">Create free account</button></div>
+  <div style="text-align:center;margin-top:10px"><button type="button" class="linkBtn" id="upIn">I already have an account</button></div>
+</div></div>
+
 <div class="sheet" id="delGame" hidden><div class="box" role="alertdialog" aria-modal="true" aria-labelledby="dgTitle" aria-describedby="dgText">
   <h2 id="dgTitle">Delete this game?</h2>
   <p id="dgText" class="muted"></p>
@@ -163,6 +178,11 @@
     <div class="themes" id="themeList"></div>
     <div class="btnRow"><button type="button" class="danger" id="gmDelete">Delete this game</button></div>
   </div>
+  <div class="sect" id="guestSect" hidden>
+  <h3>Save your stuff</h3>
+  <p class="small muted" id="guestHow">Your boards are saved on this device only.</p>
+  <div class="btnRow"><button type="button" class="go" id="guestUp">Create a free account</button><button type="button" id="guestIn">Sign in</button></div>
+  </div>
   <div class="sect" id="acctTop">
   <h3>Account</h3>
   <p class="muted small" style="margin:4px 0 0" id="acEmail"></p>
@@ -177,7 +197,7 @@
     <div class="btnRow"><button type="button" class="go" id="installBtn" hidden>Install SideShots</button></div>
   </div>
 
-  <div class="sect">
+  <div class="sect" id="importSect">
     <h3>Bring your old board</h3>
     <p class="small muted">Used the SideShots preview in Claude? Pick the export file and your spots and screenshots move here, each into its game's board. Spots you already have are skipped.</p>
     <div class="btnRow"><label class="fileBtn" for="inImport">Import a board file<input id="inImport" type="file" accept="application/json,.json"></label></div>
@@ -190,7 +210,7 @@
     <div class="btnRow"><button type="button" id="exportBtn">Download my boards</button></div>
   </div>
 
-  <div class="sect">
+  <div class="sect" id="signOutSect">
     <div class="btnRow"><button type="button" id="signOutBtn">Sign out</button></div>
   </div>
   <div class="actions"><button type="button" data-close="acctSheet">Done</button></div>
