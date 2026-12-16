@@ -338,7 +338,7 @@ function renderHub(mode) {
     return;
   }
   if (mode === 'pick') {
-    $('hubTag').textContent = S.games.length ? 'Add another game. Each one gets its own board and look.' : 'Random posts in. Side quests out.';
+    $('hubTag').textContent = S.games.length ? 'Add another game. Each one gets its own board and look.' : 'Screenshots in. Side quests out.';
     $('hubTitle').textContent = S.games.length ? 'What are you playing?' : 'Pick your game';
     const have = new Set(S.games.map(g => g.name.toLowerCase()));
     $('gameTiles').innerHTML = CATALOG.filter(c => !have.has(c.name.toLowerCase())).map(c => gameTile(c, 'data-new="' + esc(c.name) + '" data-theme="' + c.theme + '"', byId(c.theme).L.many + ' · ' + byId(c.theme).name + ' look')).join('') +

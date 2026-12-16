@@ -214,6 +214,10 @@ details p{margin:4px 0 0}
 
 /* first-visit intro */
 .intro{margin:4px 0 26px}
+.introName{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.introName b{color:var(--acc)}
+.introKinds{list-style:none;padding:0;margin:0 0 18px;display:flex;flex-wrap:wrap;gap:8px}
+.introKinds li{font-size:14px;font-weight:600;padding:7px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
 .introHead{font-family:var(--fd);font-weight:400;font-size:calc(clamp(30px,8.5vw,46px) * var(--ts));line-height:1.02;text-transform:var(--tt);margin:0;max-width:18ch}
 .introHead em{font-style:normal;color:var(--acc)}
 .introSub{color:var(--muted);font-size:16px;line-height:1.45;margin:10px 0 18px;max-width:60ch}
@@ -224,7 +228,7 @@ details p{margin:4px 0 0}
 .steps b{display:block;font-size:16px}
 .steps li span:not(.stepN){display:block;color:var(--muted);font-size:14px;line-height:1.4;margin-top:2px}
 .demo{display:grid;grid-template-columns:96px 1fr;gap:12px;margin:16px 0 14px;align-items:center}
-.demoShot{position:relative;height:150px;border-radius:14px;background:linear-gradient(160deg,#ff4f8b,#ff9a3c 55%,#2b0f3a);overflow:hidden;box-shadow:0 8px 20px #0006;transform:rotate(-4deg)}
+.demoShot{position:relative;height:150px;border-radius:14px;background:linear-gradient(160deg,#4fa3ff,#7b5cff 50%,#1c1240);overflow:hidden;box-shadow:0 8px 20px #0006;transform:rotate(-4deg)}
 .demoShot i{position:absolute;left:10px;right:10px;height:8px;border-radius:4px;background:#fff9}
 .demoShot i:nth-child(1){top:16px;width:60%}.demoShot i:nth-child(2){top:30px;width:40%}.demoShot i:nth-child(3){top:44px;width:50%}
 .demoShot span{position:absolute;left:8px;right:8px;bottom:8px;font-size:10px;font-weight:700;color:#fff;line-height:1.25;text-shadow:0 1px 2px #0008}
@@ -243,11 +247,11 @@ details p{margin:4px 0 0}
 .introPerks li{font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--ink)}
 @media (min-width:820px){
   .intro{display:grid;grid-template-columns:1.1fr 1fr;column-gap:32px;align-items:start}
-  .introHead,.introSub{grid-column:1}
+  .introHead,.introSub,.introName,.introKinds{grid-column:1}
   .steps{grid-column:1}
   .introCta{grid-column:1;width:auto;justify-self:start;padding:0 24px}
   .demo{align-self:center}
-  .demo{grid-column:2;grid-row:1 / span 4;grid-template-columns:140px 1fr;margin-top:0}
+  .demo{grid-column:2;grid-row:1 / span 6;grid-template-columns:140px 1fr;margin-top:0}
   .demoShot{height:210px}
   .introPerks{grid-column:1;margin-top:14px}
 }
