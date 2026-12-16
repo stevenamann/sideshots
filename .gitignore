@@ -3,3 +3,5 @@ dist
 .env
 .env.local
 .DS_Store
+dev-dist/sw.js
+dev-dist/workbox-fbf42581.js
