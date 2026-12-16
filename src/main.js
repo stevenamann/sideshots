@@ -283,7 +283,7 @@ $('themeList').addEventListener('click', e => { const b = e.target.closest('[dat
 const CATALOG = T.filter(t => t.id !== 'classic').map(t => ({ name: t.game, theme: t.id }));
 function themeFor(name) {
   const n = String(name || '').toLowerCase();
-  const rules = [[/gta|grand theft/, 'vice'], [/red dead/, 'frontier'], [/skyrim|elder scrolls|oblivion/, 'scrolls'], [/cyberpunk/, 'cyber'], [/zelda|hyrule/, 'hyrule'], [/fortnite/, 'royale'], [/minecraft/, 'blocky'], [/spider/, 'web']];
+  const rules = [[/gta|grand theft/, 'vice'], [/red dead/, 'frontier'], [/skyrim|elder scrolls|oblivion/, 'scrolls'], [/cyberpunk/, 'cyber'], [/zelda|hyrule/, 'hyrule'], [/fortnite/, 'royale'], [/minecraft/, 'blocky'], [/spider/, 'web'], [/pok[eé]mon|pokemon/, 'trainer']];
   return (rules.find(([re]) => re.test(n)) || [0, 'classic'])[1];
 }
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
