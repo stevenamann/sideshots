@@ -1,3 +1,4 @@
+import { track } from './analytics.js';
 // Install prompt: native prompt on Chrome/Edge/Android, a how-to hint on iOS.
 const DKEY = 'sideshots.installDismissed', SNOOZE = 14 * 864e5;
 const $ = id => document.getElementById(id);
@@ -38,8 +39,8 @@ function show(kind) {
 }
 
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); evt = e; notify(); setTimeout(() => show('native'), 1500) });
-window.addEventListener('appinstalled', () => { evt = null; hide(); notify() });
-$('ibInstall').onclick = promptInstall;
-$('ibLater').onclick = () => { snooze(); hide() };
+window.addEventListener('appinstalled', () => { track('app_installed'); evt = null; hide(); notify() });
+$('ibInstall').onclick = async () => { const ok = await promptInstall(); track('install_prompt', { where: 'bar', accepted: !!ok }) };
+$('ibLater').onclick = () => { track('install_dismiss', { ios: isIOS() }); snooze(); hide() };
 // iOS never fires beforeinstallprompt, so show the how-to after a short look around.
 if (isIOS() && !isStandalone()) setTimeout(() => show('ios'), 4000);

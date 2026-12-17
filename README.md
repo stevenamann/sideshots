@@ -24,6 +24,10 @@ The Supabase URL and publishable key are built in. Override them with `VITE_SUPA
 2. In Supabase, open **Authentication > URL Configuration**. Set **Site URL** to your live production URL and add it to **Redirect URLs**. Confirmation and password reset emails link there.
 3. On Vercel, open **Settings > Deployment Protection** and turn **Vercel Authentication** off (or limit it to preview deployments). Otherwise visitors who aren't signed in to your Vercel team, including anyone opening an email link, get a Vercel login page.
 
+## Google Analytics
+
+Set `VITE_GA_MEASUREMENT_ID` (for example `G-ABC123XYZ`) in your host's environment variables and redeploy. When it's unset, no analytics code loads. `src/analytics.js` sends each screen as a page view (`#landing`, `#my_games`, `#board/<game>`, `#auth_up` and so on) plus events: `game_add`, `game_open`, `game_delete`, `shot_drop`, `shot_read`, `quest_add`, `quest_done`, `theme_change`, `sign_up`, `login`, `upsell_show`, `share`, `share_link_create`, `shared_open`, `copy_to_board`, `install_prompt`, `app_installed`, `board_import`, `board_export`, `guest_boards_moved`. The user property `account` is `guest` or `member`. Share tokens, emails and gamer tags are never sent, and Google signals and ad personalization are off.
+
 ## Guest play
 
 New visitors start right away with no account. Their boards live on the device (localStorage, screenshots in IndexedDB) and are capped at one game and 25 spots (`GUEST_GAMES`, `GUEST_SPOTS` in `src/main.js`). Sharing needs an account. When a guest makes an account or signs in on that device, their boards move into the account and the device copy is cleared (`src/local.js`, `moveGuestBoards` in `src/main.js`).

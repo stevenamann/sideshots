@@ -3,6 +3,7 @@ import { sb, BUCKET } from './supabase.js';
 import { T, byId, fmt, fontUrl, BODY_FONTS, isDark } from './themes.js';
 import { resizeImage, blobToDataUrl, dataUrlToBlob, newId } from './images.js';
 import { installState, onInstallChange, promptInstall, placeInstallBar } from './install.js';
+import { screen, track, setUserKind } from './analytics.js';
 import { local, isLocalPath, putImage, getImage, deleteImages } from './local.js';
 
 /* ---------- basics ---------- */
@@ -130,7 +131,7 @@ async function deleteQuest(id) {
 /* ---------- auth ---------- */
 let authMode = 'up';
 function setAuthMode(m) {
-  authMode = m;
+  authMode = m; if (!$('auth').hidden) screen('auth_' + m, { up: 'Sign up', in: 'Sign in', forgot: 'Forgot password', reset: 'New password' }[m]);
   $('tabUp').setAttribute('aria-selected', m === 'up'); $('tabIn').setAttribute('aria-selected', m === 'in');
   $('nameRow').hidden = m !== 'up'; $('passRow').hidden = m === 'forgot';
   $('aEmail').parentElement.hidden = false; $('aEmail').hidden = m === 'reset'; $('aEmail').previousElementSibling.hidden = m === 'reset';
@@ -154,9 +155,11 @@ $('authForm').addEventListener('submit', async e => {
     if (authMode === 'up') {
       const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { display_name: name }, emailRedirectTo: location.origin } });
       if (error) throw error;
+      track('sign_up', { method: 'email', had_guest_data: local.hasData() });
       if (!data.session) authMsg('Almost there. Check your email and tap the link to confirm your account.');
     } else if (authMode === 'in') {
       const { error } = await sb.auth.signInWithPassword({ email, password: pass }); if (error) throw error;
+      track('login', { method: 'email' });
     } else if (authMode === 'forgot') {
       const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin }); if (error) throw error;
       authMsg('If that email has an account, a reset link is on its way.');
@@ -185,6 +188,7 @@ async function aiError(error) {
   try { const j = await error.context.json(); return j.error || '' } catch { return '' }
 }
 async function readShots(files) {
+  track('shot_drop', { game: S.game?.name, shots: files.length, guest: S.guest });
   if (S.guest && guestRoom() < 1) return upsell('spots');
   casing(true, files[0]);
   let resized;
@@ -196,6 +200,7 @@ async function readShots(files) {
   casing(false);
   if (ai.error) {
     const code = await aiError(ai.error);
+    track('shot_read', { game: S.game?.name, result: code || 'error', found: 0, added: 0 });
     openEditor({ game: S.game?.name, imgs });
     aiNote({ guest_limit: 'You\'ve used today\'s free reads. Add this one yourself, or make a free account to get more.', daily_limit: 'You\'ve used today\'s free shots. Add this one yourself, or drop it again tomorrow.', rate_limited: 'The AI is busy. Add this one yourself or drop the shot again in a minute.',
       ai_not_configured: 'The AI isn\'t switched on yet, so add this one yourself.' }[code] || 'Couldn\'t read that shot. Add it yourself.');
@@ -203,7 +208,7 @@ async function readShots(files) {
   }
   const d = ai.data && typeof ai.data === 'object' ? ai.data : {};
   const raw = (Array.isArray(d.quests) ? d.quests : []).filter(r => r && typeof r === 'object' && (r.title || r.area || r.code)).slice(0, 30);
-  if (!raw.length) { openEditor({ game: S.game?.name, imgs }); aiNote('Couldn\'t find a spot in that shot. Add it yourself, or try a shot that shows the caption.'); return }
+  if (!raw.length) { track('shot_read', { game: S.game?.name, result: 'nothing_found', found: 0, added: 0 }); openEditor({ game: S.game?.name, imgs }); aiNote('Couldn\'t find a spot in that shot. Add it yourself, or try a shot that shows the caption.'); return }
   const post = newId(), postTitle = String(d.postTitle || '').slice(0, 60), url = safeUrl(d.link), now = Date.now();
   let skipped = 0; const fresh = [];
   raw.forEach((r, i) => {
@@ -218,6 +223,7 @@ async function readShots(files) {
   let capped = 0;
   if (S.guest) { const room = Math.max(guestRoom(), 0); capped = Math.max(fresh.length - room, 0); fresh.splice(room) }
   await saveMany(fresh); render();
+  track('shot_read', { game: S.game?.name, result: 'ok', found: raw.length, added: fresh.length, skipped, capped });
   if (capped) { upsell('spots', capped); if (fresh.length) flashPost(post); return }
   if (fresh.length) { toast((fresh.length === 1 ? L.added1 : fmt(L.addedN, { n: fresh.length })) + (skipped ? ' ' + fmt(L.skipped, { n: skipped }) : '')); flashPost(post) }
   else toast(fmt(L.allDupe, { n: skipped }));
@@ -264,7 +270,7 @@ function collect() {
 $('btnAddLoot').onclick = () => addLoot();
 $('btnCancel').onclick = closeEditor;
 ['fCode', 'fTitle'].forEach(i => $(i).addEventListener('input', dupeCheck));
-$('btnSave').onclick = () => { const q = collect(), isNew = !S.editId; if (S.guest && isNew && guestRoom() < 1) return upsell('spots'); saveQuest(q); closeEditor(); toast(isNew ? L.savedNew : L.savedEdit); if (isNew) requestAnimationFrame(() => { const el = document.getElementById('q-' + q.id); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }) }) };
+$('btnSave').onclick = () => { const q = collect(), isNew = !S.editId; if (S.guest && isNew && guestRoom() < 1) return upsell('spots'); saveQuest(q); closeEditor(); track(isNew ? 'quest_add' : 'quest_edit', { game: S.game?.name, from_shot: !!(q.imgs || []).length }); toast(isNew ? L.savedNew : L.savedEdit); if (isNew) requestAnimationFrame(() => { const el = document.getElementById('q-' + q.id); el && el.scrollIntoView({ behavior: 'smooth', block: 'center' }) }) };
 $('btnManual').onclick = () => openEditor({ game: S.game?.name });
 
 /* ---------- theme tiles (settings + new game) ---------- */
@@ -277,7 +283,7 @@ function renderThemes(el, current) {
     return '<button type="button" class="th" data-th="' + t.id + '" aria-pressed="' + (t.id === current) + '"><span class="sw" style="background:' + bg + ';color:' + ink + '"><b style="font-family:' + esc(t.fd) + ';text-transform:' + (t.tt || 'none') + ';font-size:' + Math.round(24 * t.ts) + 'px">' + esc(t.name) + '</b><i style="background:' + t.c.acc + '"></i></span><span class="nm">' + esc(t.for) + ' · ' + esc(t.L.many) + '</span></button>';
   }).join('');
 }
-$('themeList').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b && S.game) { const t = byId(b.dataset.th); applyTheme(t); saveTheme(t.id); renderThemes($('themeList'), t.id) } });
+$('themeList').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b && S.game) { const t = byId(b.dataset.th); applyTheme(t); saveTheme(t.id); track('theme_change', { game: S.game.name, theme: t.id }); renderThemes($('themeList'), t.id) } });
 
 /* ---------- games ---------- */
 const CATALOG = T.filter(t => t.id !== 'classic').map(t => ({ name: t.game, theme: t.id }));
@@ -305,11 +311,11 @@ async function createGame(name, theme) {
     if (S.games.length >= GUEST_GAMES) { upsell('games'); return null }
     const g = { id: newId(), name: name.slice(0, 40), theme, opened_at: new Date().toISOString() };
     if (!local.addGame(g)) { toast('Your device is out of space for SideShots.'); return null }
-    S.games.unshift(g); return g;
+    S.games.unshift(g); track('game_add', { game: g.name, theme, guest: true }); return g;
   }
   const { data, error } = await sb.from('games').insert({ user_id: S.user.id, name: name.slice(0, 40), theme }).select('*').single();
   if (error) { toast('Couldn\'t add that game.'); return null }
-  S.games.unshift(data); return data;
+  S.games.unshift(data); track('game_add', { game: data.name, theme, guest: false }); return data;
 }
 async function findOrCreateGame(name) {
   return S.games.find(g => sameName(g.name, name)) || await createGame(name, themeFor(name));
@@ -323,6 +329,7 @@ function gameTile(g, attrs, sub) {
 let hubMode = 'list'; // list | pick | shared
 function renderHub(mode) {
   hubMode = mode; loadAllFonts();
+  screen(mode === 'shared' ? 'shared_games' : mode === 'pick' ? (S.games.length ? 'add_game' : 'landing') : 'my_games', mode === 'shared' ? 'Friend\'s games' : mode === 'pick' ? (S.games.length ? 'Add a game' : 'Landing') : 'My games');
   if (!S.ro) applyHubTheme();
   $('hubBanner').hidden = mode !== 'shared';
   $('intro').hidden = !(mode === 'pick' && !S.games.length);
@@ -361,6 +368,8 @@ async function openGame(g) {
   S.game = g; S.filter = 'all'; S.q = ''; $('search').value = '';
   try { localStorage.setItem(GKEY, g.id) } catch { }
   show('app'); applyTheme(byId(g.theme));
+  screen((S.ro ? 'shared_board/' : 'board/') + g.name.toLowerCase().replace(/[^a-z0-9é]+/g, '-').replace(/^-|-$/g, ''), (S.ro ? 'Shared board: ' : 'Board: ') + g.name);
+  track('game_open', { game: g.name, theme: g.theme, shared: S.ro });
   if (S.ro) { S.quests = S.sharedQuests.filter(q => q.gameId === g.id); render(); return }
   S.quests = []; render();
   if (S.guest) local.updateGame(g.id, { opened_at: new Date().toISOString() });
@@ -445,7 +454,7 @@ $('chips').addEventListener('click', e => { const b = e.target.closest('[data-f]
 $('search').addEventListener('input', e => { S.q = e.target.value.trim(); render() });
 $('gallery').addEventListener('change', e => {
   const c = e.target.closest('[data-done]'); if (!c || S.ro) return; const q = S.quests.find(x => x.id === c.dataset.done);
-  if (q) { saveQuest({ ...q, done: c.checked, doneAt: c.checked ? Date.now() : null }); toast(c.checked ? pick(L.doneLines) : L.undone) }
+  if (q) { saveQuest({ ...q, done: c.checked, doneAt: c.checked ? Date.now() : null }); track(c.checked ? 'quest_done' : 'quest_undone', { game: S.game?.name, legendary: isLeg(q) }); toast(c.checked ? pick(L.doneLines) : L.undone) }
 });
 $('gallery').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -471,15 +480,15 @@ async function makeShare(fresh) {
   const res = ex ? await sb.from('shares').update({ active: true }).eq('owner', S.user.id).select('token,active').single()
     : await sb.from('shares').insert({ owner: S.user.id }).select('token,active').single();
   if (res.error) return toast('Couldn\'t make a link. Try again.');
-  S.share = res.data; renderShare();
+  S.share = res.data; renderShare(); track('share_link_create', { fresh: !!fresh });
 }
 async function sendShare() {
   const url = shareLink(S.share.token), name = S.profile?.display_name || 'My';
   const data = { title: 'SideShots', text: name + (name === 'My' ? '' : '\'s') + ' ' + L.many + ' on SideShots', url };
-  if (navigator.share) { try { await navigator.share(data); return } catch (e) { if (e?.name === 'AbortError') return } }
+  if (navigator.share) { try { await navigator.share(data); track('share', { method: 'share_sheet', content_type: 'board' }); return } catch (e) { if (e?.name === 'AbortError') return } }
   copyShare();
 }
-async function copyShare() { try { await navigator.clipboard.writeText($('shareUrl').value); toast('Link copied.') } catch { $('shareUrl').select(); toast('Select the link and copy it.') } }
+async function copyShare() { try { await navigator.clipboard.writeText($('shareUrl').value); toast('Link copied.'); track('share', { method: 'copy_link', content_type: 'board' }) } catch { $('shareUrl').select(); toast('Select the link and copy it.') } }
 $('shareBtn').onclick = () => { if (S.guest) return upsell('share'); openSheet('shareSheet'); loadShare() };
 $('shareStart').onclick = async () => { await makeShare(false); if (S.share) sendShare() };
 $('shareSend').onclick = sendShare;
@@ -504,6 +513,7 @@ async function openShared(token) {
     $('hubBannerTitle').textContent = 'Link not found'; $('hubBannerSub').textContent = 'This share link was turned off or never existed. Ask your friend for a new one.';
     $('gameTiles').innerHTML = ''; $('hubTitle').textContent = ''; return;
   }
+  track('shared_open', { games: (data.games || []).length });
   S.shared = data; S.sharedGames = data.games || []; S.sharedQuests = (data.quests || []).map(fromRow);
   if (S.sharedGames.length === 1) return openGame(S.sharedGames[0]);
   show('games'); applyTheme(byId('vice')); renderHub('shared');
@@ -538,6 +548,7 @@ async function copyGroup(key, btn) {
   const { error } = rows.length ? await sb.from('quests').insert(rows) : { error: null };
   btn.textContent = error ? 'Couldn\'t copy. Try again' : rows.length ? 'Copied to your ' + target.name + ' board' : 'Already on your board';
   btn.disabled = !error;
+  if (!error) track('copy_to_board', { game: target.name, added: rows.length });
   if (!error) toast(rows.length ? fmt(rows.length === 1 ? L.added1 : L.addedN, { n: rows.length }) + (skipped ? ' ' + fmt(L.skipped, { n: skipped }) : '') : fmt(L.allDupe, { n: skipped }));
 }
 
@@ -595,6 +606,7 @@ $('dgGo').onclick = async () => {
   const wasOpen = S.game?.id === g.id;
   if (wasOpen) { S.game = null; S.quests = []; try { localStorage.removeItem(GKEY) } catch { } }
   closeSheet('delGame'); closeSheet('acctSheet'); toast('Deleted ' + g.name + '.');
+  track('game_delete', { game: g.name, quests: (g._delRows || []).length });
   if (wasOpen || !$('games').hidden) showHub(S.games.length ? 'list' : 'pick');
 };
 $('acNameSave').onclick = async () => {
@@ -613,14 +625,14 @@ function renderInstall() {
     : 'In your browser menu, choose Install app or Add to Home screen.';
 }
 onInstallChange(renderInstall);
-$('installBtn').onclick = async () => { await promptInstall(); renderInstall() };
+$('installBtn').onclick = async () => { const ok = await promptInstall(); track('install_prompt', { where: 'settings', accepted: !!ok }); renderInstall() };
 
 function importProgress(done, total, text) { $('importProg').hidden = false; $('importBar').style.width = Math.round(done / Math.max(total, 1) * 100) + '%'; $('importText').textContent = text }
 $('inImport').addEventListener('change', async e => {
   const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
   let d; try { d = JSON.parse(await f.text()) } catch { return toast('That file isn\'t a SideShots board.') }
   if (!d || d.app !== 'sideshots' || !Array.isArray(d.quests)) return toast('That file isn\'t a SideShots board.');
-  await importBoard(d);
+  const ok = await importBoard(d); track('board_import', { quests: d.quests.length, ok });
   await loadGames();
   if (S.game) await loadBoard(); else renderHub('list');
 });
@@ -676,6 +688,7 @@ $('exportBtn').onclick = async () => {
     const images = {};
     for (const p of paths) { try { const r = await fetch(cachedUrl(p)); images[p] = await blobToDataUrl(await r.blob()) } catch { } }
     const out = { app: 'sideshots', version: 2, source: 'webapp', exportedAt: new Date().toISOString(), games: S.games.map(g => ({ name: g.name, theme: g.theme })), quests, images };
+    track('board_export', { quests: quests.length, guest: S.guest });
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
     a.download = 'sideshots-boards-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove();
   } finally { b.disabled = false; b.textContent = 'Download my boards' }
@@ -696,9 +709,9 @@ const UPSELL = {
 };
 function upsell(why, extra) {
   $('upText').textContent = (why === 'spots' && extra ? extra + ' more didn\'t fit. ' : '') + (UPSELL[why] || UPSELL.spots);
-  openSheet('upsell');
+  openSheet('upsell'); track('upsell_show', { reason: why });
 }
-function openAuth(mode) { $$('.sheet').filter(x => !x.hidden).forEach(x => closeSheet(x.id)); applyTheme(byId('vice')); show('auth'); setAuthMode(mode) }
+function openAuth(mode) { $$('.sheet').filter(x => !x.hidden).forEach(x => closeSheet(x.id)); applyTheme(byId('vice')); show('auth'); setAuthMode(mode); track('auth_open', { mode }) }
 $('upGo').onclick = () => openAuth('up');
 $('upIn').onclick = () => openAuth('in');
 $('guestUp').onclick = () => openAuth('up');
@@ -714,6 +727,7 @@ async function moveGuestBoards() {
   S.guest = false;
   await loadGames();
   const ok = await importBoard(d, (n, t, text) => { if (text) $('storeNote').textContent = text });
+  track('guest_boards_moved', { games: games.length, quests: rows.length, ok });
   if (ok) { await local.clear(); toast('Your boards are saved to your account now.') }
   else toast('Some spots didn\'t move yet. We\'ll try again next time.');
 }
@@ -727,7 +741,7 @@ async function loadProfile() {
 let booted = null;
 async function boot() {
   if (S.ro) return;
-  S.guest = !S.user;
+  S.guest = !S.user; setUserKind(S.user ? 'member' : 'guest');
   if (S.user && local.hasData()) await moveGuestBoards();
   await Promise.all([loadProfile(), loadGames()]);
   if (!S.games.length) return showHub('pick');
