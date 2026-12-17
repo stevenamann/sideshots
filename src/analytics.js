@@ -1,7 +1,10 @@
-// Google Analytics 4. Loads only when VITE_GA_MEASUREMENT_ID is set at build time (for example G-ABC123XYZ).
+// Google Analytics 4 (SideShots property G-185BQYF0GG). Off on localhost and LAN addresses.
 // The app has one URL, so each screen is sent as a virtual page view. Share tokens and personal details are never sent.
-const ID = (import.meta.env.VITE_GA_MEASUREMENT_ID || '').trim();
-const on = /^G-[A-Z0-9]+$/i.test(ID) && typeof window !== 'undefined';
+// Measurement IDs are public. VITE_GA_MEASUREMENT_ID overrides this default; set it to "off" to disable.
+const ID = (import.meta.env.VITE_GA_MEASUREMENT_ID || 'G-185BQYF0GG').trim();
+// Skip local and LAN testing so dev traffic stays out of the reports.
+const local = typeof location !== 'undefined' && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(location.hostname);
+const on = /^G-[A-Z0-9]+$/i.test(ID) && typeof window !== 'undefined' && !local;
 
 if (on) {
   window.dataLayer = window.dataLayer || [];

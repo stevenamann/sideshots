@@ -26,7 +26,7 @@ The Supabase URL and publishable key are built in. Override them with `VITE_SUPA
 
 ## Google Analytics
 
-Set `VITE_GA_MEASUREMENT_ID` (for example `G-ABC123XYZ`) in your host's environment variables and redeploy. When it's unset, no analytics code loads. `src/analytics.js` sends each screen as a page view (`#landing`, `#my_games`, `#board/<game>`, `#auth_up` and so on) plus events: `game_add`, `game_open`, `game_delete`, `shot_drop`, `shot_read`, `quest_add`, `quest_done`, `theme_change`, `sign_up`, `login`, `upsell_show`, `share`, `share_link_create`, `shared_open`, `copy_to_board`, `install_prompt`, `app_installed`, `board_import`, `board_export`, `guest_boards_moved`. The user property `account` is `guest` or `member`. Share tokens, emails and gamer tags are never sent, and Google signals and ad personalization are off.
+GA4 is on by default with the SideShots property `G-185BQYF0GG`. It stays off on localhost and LAN addresses so testing doesn't skew reports. To use a different property, set `VITE_GA_MEASUREMENT_ID` in your host's environment variables and redeploy; set it to `off` to disable analytics. `src/analytics.js` sends each screen as a page view (`#landing`, `#my_games`, `#board/<game>`, `#auth_up` and so on) plus events: `game_add`, `game_open`, `game_delete`, `shot_drop`, `shot_read`, `quest_add`, `quest_done`, `theme_change`, `sign_up`, `login`, `upsell_show`, `share`, `share_link_create`, `shared_open`, `copy_to_board`, `install_prompt`, `app_installed`, `board_import`, `board_export`, `guest_boards_moved`. The user property `account` is `guest` or `member`. Share tokens, emails and gamer tags are never sent, and Google signals and ad personalization are off.
 
 ## Guest play
 
